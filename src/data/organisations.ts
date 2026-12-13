@@ -21,8 +21,8 @@ export interface Organisation {
   email: string | null;
   /** True only when the data says the organisation offers pickup. */
   pickup: boolean;
-  /** Shown in the directory list. Hidden from category matches when null. */
-  listEverywhere: boolean;
+  /** Shown in the directory only; never a top disposal pick. */
+  directoryOnly: boolean;
   note: string;
 }
 
@@ -31,6 +31,20 @@ export interface Organisation {
  * someone has actually supplied; leave unknown fields null.
  */
 export const ORGANISATIONS: Organisation[] = [
+  {
+    id: "biocomp-nepal",
+    name: "Biocomp Nepal",
+    location: "Lalitpur",
+    accepts: ["organic"],
+    serves: null,
+    contact: "+977 9802054440",
+    contacts: [],
+    website: "https://biocompnepal.com",
+    email: "sales@biocompnepal.com",
+    pickup: true,
+    directoryOnly: false,
+    note: "Collects and composts organic waste.",
+  },
   {
     id: "doko-recyclers",
     name: "Doko Recyclers",
@@ -48,7 +62,7 @@ export const ORGANISATIONS: Organisation[] = [
     website: "https://dokorecyclers.com",
     email: "info@dokorecyclers.com",
     pickup: true,
-    listEverywhere: false,
+    directoryOnly: false,
     note: "Call before visiting.",
   },
   {
@@ -62,7 +76,7 @@ export const ORGANISATIONS: Organisation[] = [
     website: "https://www.khaalisisi.com",
     email: "recycle@khaalisisi.com",
     pickup: false,
-    listEverywhere: false,
+    directoryOnly: false,
     note: "Call before visiting.",
   },
   {
@@ -76,7 +90,7 @@ export const ORGANISATIONS: Organisation[] = [
     website: "https://avniventuresnepal.com",
     email: "avnigreenservices@gmail.com",
     pickup: false,
-    listEverywhere: false,
+    directoryOnly: false,
     note: "Plastic: PET and multilayer packaging. Metal: aluminium. Call before visiting.",
   },
   {
@@ -90,7 +104,7 @@ export const ORGANISATIONS: Organisation[] = [
     website: "https://www.facebook.com/sukhawatistore/",
     email: "sukhawatistore@gmail.com",
     pickup: false,
-    listEverywhere: false,
+    directoryOnly: false,
     note: "Paper: books for reuse only. Also accepts bags, shoes, toys, furniture and kitchenware. Call before visiting.",
   },
   {
@@ -104,39 +118,68 @@ export const ORGANISATIONS: Organisation[] = [
     website: "https://ecokabadi.com",
     email: "hello@ecokabadi.com",
     pickup: false,
-    listEverywhere: false,
+    directoryOnly: false,
     note: "Glass: intact items only. Call before visiting.",
   },
   {
     id: "blue-waste-to-value",
-    name: "Blue Waste To Value Pvt. Ltd.",
-    location: "Lal Durbar, Durbarmarg, Kathmandu",
-    accepts: ["paper_cardboard", "plastic", "glass", "textile", "e_waste"],
+    name: "Blue Waste To Value",
+    location: "Kathmandu and Shankharapur",
+    accepts: ["organic", "paper_cardboard", "plastic", "glass", "textile", "e_waste"],
     serves: null,
     contact: "+977 01-4240522 (Ext. 2995)",
     contacts: [
       { label: "Office", phone: "+977 01-4240522 (Ext. 2995)" },
+      { label: "Office", phone: "+977 01-4419558" },
       { label: "E-waste pickup", phone: "+977 9801149997" },
     ],
     website: "https://bw2v.com",
     email: "info@bw2v.com",
     pickup: true,
-    listEverywhere: false,
-    note: "Call before visiting.",
+    directoryOnly: false,
+    note: "Waste collection and composting. Call before visiting.",
   },
   {
     id: "nepsemyak-sewa",
     name: "Nepsemyak Sewa Pvt. Ltd.",
-    location: "Bagdol Road, Lalitpur",
+    location: "Bagdol, Lalitpur",
     accepts: ["organic", "paper_cardboard", "plastic", "glass", "metal", "textile"],
-    serves: "Branch in Maharajgunj, Kathmandu",
-    contact: "01-5441976, 01-5446926, 01-4528800",
+    serves: null,
+    contact: "01-5441976, 01-5446926",
     contacts: [],
     website: "https://nepsemyak.com.np",
     email: "nepsemyak@gmail.com",
     pickup: false,
-    listEverywhere: false,
-    note: "Household collection. Call before visiting.",
+    directoryOnly: false,
+    note: "Household collection, recycling and compost. Call before visiting.",
+  },
+  {
+    id: "safa-urja",
+    name: "Safa Urja Utpadan Pvt. Ltd.",
+    location: "Khairahani, Chitwan",
+    accepts: ["organic"],
+    serves: null,
+    contact: "+977 9851132218",
+    contacts: [],
+    website: "https://safaurja.com",
+    email: "i@safaurja.com",
+    pickup: false,
+    directoryOnly: false,
+    note: "Organic fertiliser from biodegradable waste.",
+  },
+  {
+    id: "nepcemac",
+    name: "NEPCEMAC",
+    location: "Lalitpur",
+    accepts: ["organic"],
+    serves: null,
+    contact: "01-5432827, 01-5520512",
+    contacts: [],
+    website: "https://nepcemac.org.np",
+    email: "nepcemac@gmail.com",
+    pickup: false,
+    directoryOnly: true,
+    note: "Composting training and education.",
   },
   {
     id: "nepal-recycle-bank",
@@ -149,7 +192,7 @@ export const ORGANISATIONS: Organisation[] = [
     website: null,
     email: "kitwosd4u@gmail.com",
     pickup: false,
-    listEverywhere: true,
+    directoryOnly: false,
     note: "Call before visiting.",
   },
 ];
@@ -160,41 +203,49 @@ export function organisationsFor(category: SelectableCategory): Organisation[] {
   return ORGANISATIONS.filter((org) => org.accepts.includes(category));
 }
 
-export const AREA_CHOICES = ["Kathmandu", "Lalitpur", "Bhaktapur"] as const;
+export const AREA_CHOICES = ["Kathmandu", "Lalitpur", "Bhaktapur", "Chitwan"] as const;
 export type Area = (typeof AREA_CHOICES)[number];
 
 /** Maps common neighbourhoods to the area they are in. Anything else is unknown. */
 const NEIGHBOURHOODS: Record<string, Area> = {
   // Kathmandu
-  "banasthali": "Kathmandu",
-  "chandol": "Kathmandu",
+  banasthali: "Kathmandu",
+  chandol: "Kathmandu",
   durbarmarg: "Kathmandu",
   "lal durbar": "Kathmandu",
   maharajgunj: "Kathmandu",
+  shankharapur: "Kathmandu",
   thamel: "Kathmandu",
   kalanki: "Kathmandu",
   koteshwor: "Kathmandu",
   "new baneshwor": "Kathmandu",
   baneshwor: "Kathmandu",
+  // Lalitpur
   patan: "Lalitpur",
-  "pulchowk": "Lalitpur",
+  pulchowk: "Lalitpur",
   kupondole: "Lalitpur",
   bagdol: "Lalitpur",
   jhamsikhel: "Lalitpur",
   lagankhel: "Lalitpur",
-  "sanothimi": "Bhaktapur",
+  // Bhaktapur
+  sanothimi: "Bhaktapur",
   bhaktapur: "Bhaktapur",
   madhyapur: "Bhaktapur",
   thimi: "Bhaktapur",
+  // Chitwan
+  chitwan: "Chitwan",
+  khairahani: "Chitwan",
+  bharatpur: "Chitwan",
+  narayangadh: "Chitwan",
+  narayanghat: "Chitwan",
 };
 
 /** Resolves free-text location to an area, or null when it isn't recognised. */
 export function resolveArea(text: string): Area | null {
   const needle = text.trim().toLowerCase();
   if (!needle) return null;
-  if (AREA_CHOICES.some((area) => area.toLowerCase() === needle)) {
-    return AREA_CHOICES.find((area) => area.toLowerCase() === needle)!;
-  }
+  const exact = AREA_CHOICES.find((area) => area.toLowerCase() === needle);
+  if (exact) return exact;
   for (const [name, area] of Object.entries(NEIGHBOURHOODS)) {
     if (needle.includes(name)) return area;
   }
@@ -212,37 +263,35 @@ export interface RankedOrg {
   reasons: string[];
 }
 
+function servesArea(org: Organisation, area: Area): boolean {
+  return org.location.includes(area) || (org.serves !== null && org.serves.includes(area));
+}
+
+function contactScore(org: Organisation): number {
+  return (
+    (org.contact ? 1 : 0) + org.contacts.length + (org.email ? 1 : 0) + (org.website ? 1 : 0)
+  );
+}
+
 /**
- * Plain-code ranking, no AI: accepts the waste type first, then serves the
- * user's area, then offers pickup (only when the data says so), then has full
- * contact details. Reasons are short and never invent distances or ratings.
+ * Plain-code ranking, no AI: must accept the waste type, must serve the user's
+ * area when one is known (a Chitwan service is never suggested to a Kathmandu
+ * Valley user, or the reverse), then prefers more contact options.
+ * Directory-only entries are never ranked.
  */
 export function rankForCategory(category: SelectableCategory, area: Area | null): RankedOrg[] {
-  const scored = ORGANISATIONS.filter((org) => org.accepts.includes(category)).map((org) => {
-    let score = 0;
-    const reasons: string[] = [];
-    const inArea =
-      area !== null &&
-      (org.location.includes(area) || (org.serves !== null && org.serves.includes(area)));
-    if (inArea) {
-      score += 8;
-      reasons.push(`Located in or serving ${area}`);
-    }
-    if (org.pickup) {
-      score += 4;
-      reasons.push("Offers pickup");
-    }
-    const fullContact = org.contact !== null && org.email !== null && org.website !== null;
-    if (fullContact) {
-      score += 2;
-      reasons.push("Phone, email and website available");
-    } else if (org.contact !== null) {
-      score += 1;
-    }
-    return { org, score, reasons };
-  });
-
-  return scored
-    .sort((a, b) => b.score - a.score || a.org.name.localeCompare(b.org.name))
-    .map(({ org, reasons }) => ({ org, reasons: reasons.slice(0, 2) }));
+  const pool = ORGANISATIONS.filter(
+    (org) => org.accepts.includes(category) && !org.directoryOnly,
+  );
+  const serving = area ? pool.filter((org) => servesArea(org, area)) : pool;
+  return serving
+    .sort((a, b) => contactScore(b) - contactScore(a) || a.name.localeCompare(b.name))
+    .map((org) => {
+      const reasons: string[] = [];
+      if (area && servesArea(org, area)) reasons.push(`Serves ${area}`);
+      if (org.pickup) reasons.push("Offers pickup");
+      if (org.email !== null && org.website !== null) reasons.push("Email and website available");
+      return { org, reasons: reasons.slice(0, 2) };
+    })
+    .map(({ org, reasons }) => ({ org, reasons }));
 }
