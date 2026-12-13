@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- AI: `src/lib/waste/analyze-waste.server.ts` exports the single `analyzeWaste(image)`; no other module calls the AI gateway. Why: one place to validate and swap the provider.
+- AI output is validated with the zod schema in `src/lib/waste/schema.ts` before it reaches the browser; uncertain or inconsistent answers are downgraded to `unsure`, never upgraded.
+- Content lives in `src/data/*` (categories, disposal rules, organisations, climate facts, challenges), free of React imports. Why: editable without touching UI.
+- No auth and no database; user progress is in localStorage via `src/lib/progress` (pure rules in `rules.ts`, storage in `store.ts`). Points and badges are derived from stored events, never stored as totals.
+- Category icons map lives in `src/components/waste/category-meta.tsx`.

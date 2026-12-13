@@ -1,23 +1,541 @@
+import { useMutation } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useRef, useState, type DragEvent } from "react";
+import {
+  CircleAlert,
+  ImageUp,
+  Loader2,
+  ScanSearch,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  UserRound,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CategoryPicker } from "@/components/waste/category-picker";
+import { DisposalAdvice } from "@/components/waste/disposal-advice";
+import {
+  CATEGORY_LABELS,
+  isSelectableCategory,
+  type SelectableCategory,
+} from "@/data/categories";
+import { fingerprintFile, resizeToDataUrl, validateImageFile } from "@/lib/image";
+import { MAX_IMAGE_AWARDS_PER_DAY, type ImageAward } from "@/lib/progress/rules";
+import { recordImageAdvice } from "@/lib/progress/store";
+import { cn } from "@/lib/utils";
+import { identifyWaste } from "@/lib/waste/identify.functions";
+import type { IdentifyErrorCode, WasteAnalysis } from "@/lib/waste/schema";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "FohorToMe — Identify waste and dispose of it responsibly" },
+      {
+        name: "description",
+        content:
+          "Upload a photo of waste to find out what it is, how to dispose of it responsibly, and who collects it in Nepal.",
+      },
+      { property: "og:title", content: "FohorToMe — Identify waste and dispose of it responsibly" },
+      {
+        property: "og:description",
+        content: "Small Things Make Big Change. Upload a waste photo and get clear disposal guidance.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
+type ErrorKind = IdentifyErrorCode | "network";
+
+type Phase =
+  | { kind: "idle" }
+  | { kind: "loading" }
+  | { kind: "result"; result: WasteAnalysis }
+  | { kind: "error"; error: ErrorKind };
+
+class InvalidImageError extends Error {}
+
+const ERROR_TEXT: Record<ErrorKind, { title: string; body: string }> = {
+  invalid_image: {
+    title: "We couldn't read that image",
+    body: "The file may be damaged or in a format we can't open. Try a different JPG, PNG or WEBP photo.",
+  },
+  network: {
+    title: "Couldn't reach the server",
+    body: "Check your internet connection and try again. Nothing was identified.",
+  },
+  ai_unavailable: {
+    title: "Identification is temporarily unavailable",
+    body: "The AI service didn't respond properly, so no result was produced. Please try again in a little while.",
+  },
+  ai_not_configured: {
+    title: "Identification is temporarily unavailable",
+    body: "The AI service for this site isn't set up or has run out of credit, so no result was produced.",
+  },
+  ai_busy: {
+    title: "Identification is busy right now",
+    body: "Too many requests are being handled. Wait a moment and try again.",
+  },
+  ai_no_answer: {
+    title: "No usable answer for this photo",
+    body: "The AI didn't return an answer we could trust, so no result is shown.",
+  },
+};
+
+const AWARD_TEXT: Record<ImageAward, string> = {
+  awarded: "+10 points for viewing disposal advice for this photo.",
+  already_awarded: "You've already earned points for this photo.",
+  daily_limit: `You've reached today's limit of ${MAX_IMAGE_AWARDS_PER_DAY} photo rewards. Points for new photos resume tomorrow.`,
+};
+
 function Index() {
+  const identify = useServerFn(identifyWaste);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const requestRef = useRef(0);
+  const awardedFor = useRef<string | null>(null);
+
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  const [fingerprint, setFingerprint] = useState<string | null>(null);
+  const [manual, setManual] = useState<SelectableCategory | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [award, setAward] = useState<ImageAward | null>(null);
+
+  useEffect(() => {
+    if (!file) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const resetOutcome = () => {
+    requestRef.current += 1;
+    awardedFor.current = null;
+    setPhase({ kind: "idle" });
+    setFingerprint(null);
+    setManual(null);
+    setPickerOpen(false);
+    setAward(null);
+  };
+
+  const chooseFile = (next: File | undefined) => {
+    if (!next) return;
+    const problem = validateImageFile(next);
+    resetOutcome();
+    if (problem) {
+      setFile(null);
+      setFileError(problem);
+      return;
+    }
+    setFileError(null);
+    setFile(next);
+  };
+
+  const removeFile = () => {
+    resetOutcome();
+    setFile(null);
+    setFileError(null);
+    if (inputRef.current) inputRef.current.value = "";
+  };
+
+  const mutation = useMutation({
+    mutationFn: async ({ image }: { image: File; request: number }) => {
+      let dataUrl: string;
+      try {
+        dataUrl = await resizeToDataUrl(image);
+      } catch {
+        throw new InvalidImageError();
+      }
+      const fp = await fingerprintFile(image);
+      const response = await identify({ data: { image: dataUrl } });
+      return { response, fp };
+    },
+    onSuccess: ({ response, fp }, { request }) => {
+      if (request !== requestRef.current) return;
+      if (response.ok) {
+        setFingerprint(fp);
+        setPhase({ kind: "result", result: response.result });
+        setPickerOpen(response.result.status !== "ok");
+      } else {
+        setPhase({ kind: "error", error: response.error });
+        setPickerOpen(response.error !== "invalid_image");
+      }
+    },
+    onError: (error, { request }) => {
+      if (request !== requestRef.current) return;
+      const invalid = error instanceof InvalidImageError;
+      setPhase({ kind: "error", error: invalid ? "invalid_image" : "network" });
+      setPickerOpen(!invalid);
+    },
+  });
+
+  const onIdentify = () => {
+    if (!file || phase.kind === "loading") return;
+    const problem = validateImageFile(file);
+    if (problem) {
+      setFileError(problem);
+      return;
+    }
+    resetOutcome();
+    const request = requestRef.current;
+    setPhase({ kind: "loading" });
+    mutation.mutate({ image: file, request });
+  };
+
+  const result = phase.kind === "result" ? phase.result : null;
+  const aiCategory =
+    result?.status === "ok" && isSelectableCategory(result.category) ? result.category : null;
+  const category = manual ?? aiCategory;
+
+  // Points: only when advice is shown for a photo the AI actually analysed, once per photo.
+  useEffect(() => {
+    if (!category || !fingerprint || phase.kind !== "result") return;
+    if (awardedFor.current === fingerprint) return;
+    awardedFor.current = fingerprint;
+    setAward(recordImageAdvice(fingerprint, CATEGORY_LABELS[category]));
+  }, [category, fingerprint, phase.kind]);
+
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragging(false);
+    chooseFile(event.dataTransfer.files[0]);
+  };
+
+  const selectManual = (next: SelectableCategory) => {
+    setManual(next);
+    setPickerOpen(false);
+  };
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+      <div className="max-w-2xl">
+        <p className="text-sm font-semibold uppercase tracking-widest text-primary">
+          Small Things Make Big Change.
+        </p>
+        <h1 className="mt-3 text-4xl font-extrabold leading-[1.05] sm:text-5xl">
+          Not sure where your waste goes? Show us a photo.
+        </h1>
+        <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
+          FohorToMe identifies the item, then tells you how to prepare it, dispose of it
+          responsibly, and who may collect it.
+        </p>
+      </div>
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
+        <section
+          aria-label="Upload a waste photo"
+          className="rounded-2xl border border-border bg-card p-4 shadow-lift sm:p-6 lg:sticky lg:top-24"
+        >
+          <input
+            ref={inputRef}
+            id="waste-photo"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            onChange={(event) => chooseFile(event.target.files?.[0])}
+          />
+
+          {file && previewUrl ? (
+            <div>
+              <div className="overflow-hidden rounded-xl border border-border bg-muted">
+                <img
+                  src={previewUrl}
+                  alt="Your selected waste photo"
+                  className="mx-auto max-h-96 w-full object-contain"
+                />
+              </div>
+              <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                <p className="min-w-0 truncate text-sm text-muted-foreground">{file.name}</p>
+                <Button type="button" variant="outline" size="sm" onClick={removeFile}>
+                  <Trash2 aria-hidden="true" />
+                  Remove photo
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div
+              onDragOver={(event) => {
+                event.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={onDrop}
+              className={cn(
+                "flex flex-col items-center rounded-xl border-2 border-dashed px-6 py-12 text-center transition-colors",
+                dragging ? "border-primary bg-leaf-soft" : "border-input bg-surface",
+              )}
+            >
+              <span className="flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                <ImageUp className="size-6" aria-hidden="true" />
+              </span>
+              <p className="mt-4 font-display text-xl font-bold">Drag a photo here</p>
+              <p className="mt-1 text-sm text-muted-foreground">JPG, PNG or WEBP, up to 10 MB</p>
+              <Button asChild variant="outline" className="mt-5">
+                <label htmlFor="waste-photo">Choose a photo</label>
+              </Button>
+            </div>
+          )}
+
+          {fileError && (
+            <p
+              role="alert"
+              className="mt-3 flex gap-2 rounded-lg bg-clay-soft px-3 py-2 text-sm text-clay"
+            >
+              <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              {fileError}
+            </p>
+          )}
+
+          <Button
+            type="button"
+            size="lg"
+            className="mt-4 h-12 w-full text-base"
+            disabled={!file || phase.kind === "loading"}
+            onClick={onIdentify}
+          >
+            {phase.kind === "loading" ? (
+              <Loader2 className="animate-spin" aria-hidden="true" />
+            ) : (
+              <ScanSearch aria-hidden="true" />
+            )}
+            {phase.kind === "loading" ? "Identifying…" : "Identify"}
+          </Button>
+
+          <p className="mt-4 flex items-start gap-2 text-sm text-muted-foreground">
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+            Don't upload photos of people or private documents.
+          </p>
+          <p className="mt-1 pl-6 text-xs text-muted-foreground">
+            Your photo is only sent for identification when you press Identify.
+          </p>
+        </section>
+
+        <section aria-label="Result" aria-live="polite" className="min-w-0 space-y-6">
+          {phase.kind === "idle" && !manual && <HowItWorks />}
+
+          {phase.kind === "loading" && (
+            <div
+              role="status"
+              className="flex items-center gap-4 rounded-2xl border border-border bg-card p-6"
+            >
+              <Loader2 className="size-6 animate-spin text-primary" aria-hidden="true" />
+              <div>
+                <p className="font-semibold">Looking at your photo…</p>
+                <p className="text-sm text-muted-foreground">This usually takes a few seconds.</p>
+              </div>
+            </div>
+          )}
+
+          {phase.kind === "error" && (
+            <div role="alert" className="rounded-2xl border border-clay/40 bg-clay-soft p-5">
+              <h2 className="flex items-center gap-2 text-lg font-bold text-clay">
+                <CircleAlert className="size-5 shrink-0" aria-hidden="true" />
+                {ERROR_TEXT[phase.error].title}
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed">{ERROR_TEXT[phase.error].body}</p>
+              {phase.error !== "invalid_image" && (
+                <p className="mt-2 text-sm leading-relaxed">
+                  You can try again, or choose a category yourself to see disposal guidance.
+                </p>
+              )}
+            </div>
+          )}
+
+          {result && (
+            <ResultCard result={result} manual={manual} previewUrl={previewUrl} />
+          )}
+
+          {(phase.kind === "result" || (phase.kind === "error" && phase.error !== "invalid_image")) && (
+            <div className="rounded-2xl border border-border bg-card p-5">
+              {pickerOpen ? (
+                <CategoryPicker
+                  value={category}
+                  onChange={selectManual}
+                  label={
+                    category ? "Choose the correct category" : "Choose a category to see disposal guidance"
+                  }
+                />
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-muted-foreground">
+                    Guidance below is for{" "}
+                    <span className="font-semibold text-foreground">
+                      {category ? CATEGORY_LABELS[category] : "no category yet"}
+                    </span>
+                    {manual ? " (Selected by you)." : "."}
+                  </p>
+                  <Button type="button" variant="outline" onClick={() => setPickerOpen(true)}>
+                    Wrong result? Change category
+                  </Button>
+                </div>
+              )}
+              {manual && aiCategory && manual !== aiCategory && (
+                <button
+                  type="button"
+                  className="mt-3 text-sm font-medium text-primary underline underline-offset-4"
+                  onClick={() => {
+                    setManual(null);
+                    setPickerOpen(false);
+                  }}
+                >
+                  Go back to the AI result ({CATEGORY_LABELS[aiCategory]})
+                </button>
+              )}
+            </div>
+          )}
+
+          {category && phase.kind !== "loading" && phase.kind !== "idle" && (
+            <div className="rounded-2xl border border-border bg-card p-5 sm:p-7">
+              {award && (
+                <p
+                  data-testid="award-note"
+                  className={cn(
+                    "mb-5 rounded-lg px-3 py-2 text-sm font-medium",
+                    award === "awarded"
+                      ? "bg-marigold-soft text-marigold-foreground"
+                      : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {AWARD_TEXT[award]}
+                </p>
+              )}
+              <DisposalAdvice category={category} />
+            </div>
+          )}
+        </section>
+      </div>
     </div>
+  );
+}
+
+function HowItWorks() {
+  const steps = [
+    { title: "Upload a photo", body: "Pick or drag in one clear photo of a single waste item." },
+    { title: "Press Identify", body: "AI names the item and its waste category, or says it isn't sure." },
+    { title: "Follow the guidance", body: "See how to prepare and dispose of it, and who may collect it." },
+  ];
+  return (
+    <ol className="space-y-3">
+      {steps.map((step, index) => (
+        <li key={step.title} className="flex gap-4 rounded-2xl border border-border bg-card p-5">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-marigold font-display text-lg font-bold text-marigold-foreground">
+            {index + 1}
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold">{step.title}</h2>
+            <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function ResultCard({
+  result,
+  manual,
+  previewUrl,
+}: {
+  result: WasteAnalysis;
+  manual: SelectableCategory | null;
+  previewUrl: string | null;
+}) {
+  const heading =
+    result.status === "ok"
+      ? (result.itemName ?? "Identified item")
+      : result.status === "unsure"
+        ? "We're not sure what this is"
+        : "This doesn't look like waste";
+  const shownCategory = manual ?? result.category;
+
+  return (
+    <article className="rounded-2xl border border-border bg-card p-5 sm:p-7" data-testid="result-card">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
+        {previewUrl && (
+          <img
+            src={previewUrl}
+            alt="Uploaded waste photo"
+            className="size-20 rounded-xl border border-border object-cover sm:size-24"
+          />
+        )}
+        <div className="min-w-0">
+          <p
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
+              result.status === "ok"
+                ? "bg-leaf-soft text-leaf"
+                : "bg-marigold-soft text-marigold-foreground",
+            )}
+          >
+            <Sparkles className="size-3.5" aria-hidden="true" />
+            {result.status === "ok"
+              ? "Identified by AI"
+              : result.status === "unsure"
+                ? "AI is unsure"
+                : "AI: not waste"}
+          </p>
+          <h2 className="mt-2 text-2xl font-bold sm:text-3xl">{heading}</h2>
+        </div>
+      </div>
+
+      <dl className="mt-5 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
+        <div>
+          <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Item</dt>
+          <dd className="mt-1 font-medium">{result.itemName ?? "Not identified"}</dd>
+        </div>
+        <div>
+          <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Waste category
+          </dt>
+          <dd className="mt-1 flex flex-wrap items-center gap-2 font-medium">
+            {CATEGORY_LABELS[shownCategory]}
+            {manual ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold">
+                <UserRound className="size-3" aria-hidden="true" />
+                Selected by you
+              </span>
+            ) : (
+              result.status === "ok" && (
+                <span className="rounded-full bg-leaf-soft px-2 py-0.5 text-xs font-semibold text-leaf">
+                  Identified by AI
+                </span>
+              )
+            )}
+          </dd>
+          {manual && result.category !== "unidentified" && manual !== result.category && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              AI suggested: {CATEGORY_LABELS[result.category]}
+            </p>
+          )}
+        </div>
+        <div>
+          <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Material
+          </dt>
+          <dd className="mt-1 font-medium">{result.material ?? "Not identified"}</dd>
+        </div>
+        <div>
+          <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            AI confidence
+          </dt>
+          <dd className="mt-1 font-medium">{result.confidence === "sure" ? "Sure" : "Unsure"}</dd>
+        </div>
+        <div className="sm:col-span-2">
+          <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Why the AI thinks so
+          </dt>
+          <dd className="mt-1 leading-relaxed">{result.reason}</dd>
+        </div>
+      </dl>
+    </article>
   );
 }
