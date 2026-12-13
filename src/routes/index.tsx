@@ -519,7 +519,7 @@ function Index() {
         </section>
       </div>
 
-      <section className="reveal mt-10 rounded-2xl border border-border bg-card p-6 sm:p-8">
+      <section className="mt-10 rounded-2xl border border-border bg-card p-6 sm:p-8">
         <h2 className="text-2xl font-bold">About FohorToMe</h2>
         <div className="mt-4 grid gap-4 text-sm leading-relaxed sm:grid-cols-3">
           <p>
@@ -575,7 +575,7 @@ function TopPicks({ category }: { category: SelectableCategory }) {
   if (picks.length === 0) {
     return (
       <section
-        className="reveal rounded-2xl border border-border bg-card p-5 sm:p-7"
+        className="rounded-2xl border border-border bg-card p-5 sm:p-7"
         data-testid="top-picks"
       >
         <h3 className="text-xl font-bold">Top disposal options</h3>
@@ -586,7 +586,7 @@ function TopPicks({ category }: { category: SelectableCategory }) {
 
   return (
     <section
-      className="reveal rounded-2xl border border-border bg-card p-5 sm:p-7"
+      className="rounded-2xl border border-border bg-card p-5 sm:p-7"
       data-testid="top-picks"
     >
       <h3 className="text-xl font-bold">

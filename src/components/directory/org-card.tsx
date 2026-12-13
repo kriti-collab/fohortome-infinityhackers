@@ -21,7 +21,7 @@ export function OrgCard({ org }: { org: Organisation }) {
   const hasPlace = !/^app-based/i.test(org.location);
 
   return (
-    <article className="reveal rounded-xl border border-border bg-card p-5">
+    <article className="rounded-xl border border-border bg-card p-5">
       <h3 className="min-w-0 text-lg font-bold">{org.name}</h3>
 
       <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">

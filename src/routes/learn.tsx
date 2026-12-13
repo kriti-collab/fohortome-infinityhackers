@@ -1,7 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Check, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
-import { CLIMATE_FACTS, PRACTICAL_ACTIONS, SIMPLE_TERMS, pickFactsForSession, type ClimateFact } from "@/data/climate-facts";
+import {
+  CLIMATE_FACTS,
+  PRACTICAL_ACTIONS,
+  SIMPLE_TERMS,
+  pickFactsForSession,
+  type ClimateFact,
+} from "@/data/climate-facts";
 
 interface Article {
   title: string;
@@ -66,7 +72,8 @@ const NEPAL_ARTICLES: Article[] = [
     url: "https://english.nepalnews.com/s/capital/kathmandu-metropolitan-city-urges-residents-not-to-bring-out-garbage-due-to-landfill-road-obstruction/",
     summary:
       "After heavy rain blocked the landfill road, KMC asked residents to hold waste at home and keep separating organic from inorganic.",
-    whyItMatters: "Collection can pause without warning; storing and sorting waste keeps it manageable.",
+    whyItMatters:
+      "Collection can pause without warning; storing and sorting waste keeps it manageable.",
   },
 ];
 
@@ -119,7 +126,8 @@ export const Route = createFileRoute("/learn")({
       { property: "og:title", content: "Climate Corner — Learn with FohorToMe" },
       {
         property: "og:description",
-        content: "Sourced waste and recycling facts, news, simple explanations and practical actions.",
+        content:
+          "Sourced waste and recycling facts, news, simple explanations and practical actions.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -130,7 +138,7 @@ export const Route = createFileRoute("/learn")({
 
 function ArticleCard({ article }: { article: Article }) {
   return (
-    <li className="reveal rounded-xl border border-border bg-card p-5">
+    <li className="rounded-xl border border-border bg-card p-5">
       <a
         href={article.url}
         target="_blank"
@@ -182,7 +190,7 @@ function Learn() {
         ) : (
           <ul className="mt-4 grid gap-4 sm:grid-cols-3">
             {facts.map((fact) => (
-              <li key={fact.id} className="reveal rounded-xl border border-border bg-card p-5">
+              <li key={fact.id} className="rounded-xl border border-border bg-card p-5">
                 <p className="font-semibold leading-snug">{fact.text}</p>
                 <p className="mt-3 text-xs text-muted-foreground">
                   Source:{" "}
@@ -240,7 +248,7 @@ function Learn() {
         </div>
       </div>
 
-      <section className="reveal mt-10 rounded-2xl bg-leaf-soft p-6 sm:p-8">
+      <section className="mt-10 rounded-2xl bg-leaf-soft p-6 sm:p-8">
         <h2 className="text-2xl font-bold">Practical actions</h2>
         <ul className="mt-4 grid gap-3 sm:grid-cols-2">
           {PRACTICAL_ACTIONS.map((action) => (
@@ -258,7 +266,7 @@ function Learn() {
         </Link>
       </section>
 
-      <section className="reveal mt-10">
+      <section className="mt-10">
         <h2 className="text-2xl font-bold">Explore more</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
           Other organisations working on waste and climate in Nepal.
