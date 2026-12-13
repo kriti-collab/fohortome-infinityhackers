@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ShieldAlert, TriangleAlert } from "lucide-react";
+import { ArrowRight, ExternalLink, ShieldAlert, TriangleAlert } from "lucide-react";
 import { CATEGORY_LABELS, type SelectableCategory } from "@/data/categories";
 import { DISPOSAL_RULES, type Tri } from "@/data/disposal-rules";
 import { NO_LISTING_TEXT, organisationsFor } from "@/data/organisations";
@@ -83,6 +83,49 @@ export function DisposalAdvice({ category }: { category: SelectableCategory }) {
 
       <List title="How to prepare it" items={rule.prepare} />
       <List title="How to dispose of it responsibly" items={rule.dispose} />
+
+      {rule.composting && (
+        <section className="rounded-xl border border-border bg-leaf-soft p-4">
+          <h3 className="text-base font-bold">Composting at home</h3>
+          <p className="mt-2 text-sm font-semibold">Ways to compost</p>
+          <ul className="mt-1.5 space-y-1.5 text-sm leading-relaxed">
+            {rule.composting.options.map((item) => (
+              <li key={item} className="flex gap-2">
+                <span
+                  className="mt-2 size-1.5 shrink-0 rounded-full bg-primary"
+                  aria-hidden="true"
+                />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-sm font-semibold">How to do it well</p>
+          <ul className="mt-1.5 space-y-1.5 text-sm leading-relaxed">
+            {rule.composting.how.map((item) => (
+              <li key={item} className="flex gap-2">
+                <span
+                  className="mt-2 size-1.5 shrink-0 rounded-full bg-primary"
+                  aria-hidden="true"
+                />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 flex gap-2 text-sm leading-relaxed">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-clay" aria-hidden="true" />
+            <span>{rule.composting.keepOut}</span>
+          </p>
+          <a
+            href={rule.composting.learnMoreUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline underline-offset-4"
+          >
+            Learn more
+            <ExternalLink className="size-4" aria-hidden="true" />
+          </a>
+        </section>
+      )}
 
       <section className="rounded-xl border border-border bg-muted p-4">
         <h3 className="flex items-center gap-2 text-base font-bold">

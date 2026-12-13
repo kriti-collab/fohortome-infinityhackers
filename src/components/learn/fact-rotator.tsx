@@ -33,7 +33,17 @@ export function FactRotator({ facts }: { facts: ClimateFact[] }) {
       <p className="text-sm font-semibold uppercase tracking-widest text-marigold">Did You Know?</p>
       <div aria-live={playing ? "off" : "polite"} className="mt-4 min-h-44 sm:min-h-36">
         <p className="font-display text-2xl font-semibold leading-snug sm:text-3xl">{fact.text}</p>
-        <p className="mt-4 text-sm text-primary-foreground/80">Source: {fact.source}</p>
+        <p className="mt-4 text-sm text-primary-foreground/80">
+          Source:{" "}
+          <a
+            href={fact.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold underline underline-offset-4"
+          >
+            {fact.source}
+          </a>
+        </p>
       </div>
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <Button type="button" variant="secondary" size="sm" onClick={() => setPlaying((p) => !p)}>

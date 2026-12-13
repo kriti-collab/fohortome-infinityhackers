@@ -1,4 +1,12 @@
-import { BadgeCheck, CircleDashed, ExternalLink, MapPin, Phone } from "lucide-react";
+import {
+  BadgeCheck,
+  CircleDashed,
+  ExternalLink,
+  Mail,
+  MapPin,
+  Navigation,
+  Phone,
+} from "lucide-react";
 import { CATEGORY_LABELS } from "@/data/categories";
 import type { Organisation } from "@/data/organisations";
 
@@ -6,7 +14,15 @@ function isLink(value: string) {
   return /^https?:\/\//.test(value);
 }
 
+function directionsUrl(org: Organisation) {
+  const query = `${org.name}, ${org.location}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
 export function OrgCard({ org }: { org: Organisation }) {
+  // Directions only make sense for a street or area you can travel to.
+  const hasPlace = !/^app-based/i.test(org.location);
+
   return (
     <article className="rounded-xl border border-border bg-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -30,11 +46,15 @@ export function OrgCard({ org }: { org: Organisation }) {
             Accepted materials
           </dt>
           <dd className="mt-1 flex flex-wrap gap-1.5">
-            {org.accepts.map((category) => (
-              <span key={category} className="rounded-md bg-secondary px-2 py-0.5 font-medium">
-                {CATEGORY_LABELS[category]}
-              </span>
-            ))}
+            {org.accepts.length === 0 ? (
+              <span className="text-muted-foreground">Not confirmed</span>
+            ) : (
+              org.accepts.map((category) => (
+                <span key={category} className="rounded-md bg-secondary px-2 py-0.5 font-medium">
+                  {CATEGORY_LABELS[category]}
+                </span>
+              ))
+            )}
           </dd>
         </div>
         <div>
@@ -43,8 +63,9 @@ export function OrgCard({ org }: { org: Organisation }) {
           </dt>
           <dd className="mt-1 flex items-center gap-1.5">
             <MapPin className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            {org.location}
+            <span className="min-w-0 break-words">{org.location}</span>
           </dd>
+          {org.serves && <dd className="mt-1 text-muted-foreground">Serves: {org.serves}</dd>}
         </div>
         <div>
           <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -56,6 +77,24 @@ export function OrgCard({ org }: { org: Organisation }) {
           </dd>
         </div>
         <div>
+          <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Email
+          </dt>
+          <dd className="mt-1 flex items-center gap-1.5">
+            <Mail className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            {org.email === null ? (
+              <span className="text-muted-foreground">Not provided</span>
+            ) : (
+              <a
+                href={`mailto:${org.email}`}
+                className="min-w-0 break-all font-medium text-primary underline underline-offset-4"
+              >
+                {org.email}
+              </a>
+            )}
+          </dd>
+        </div>
+        <div className="sm:col-span-2">
           <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Website or social media
           </dt>
@@ -78,6 +117,18 @@ export function OrgCard({ org }: { org: Organisation }) {
           </dd>
         </div>
       </dl>
+
+      {hasPlace && (
+        <a
+          href={directionsUrl(org)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline underline-offset-4"
+        >
+          <Navigation className="size-4" aria-hidden="true" />
+          Get directions
+        </a>
+      )}
 
       <p className="mt-4 rounded-lg bg-muted px-3 py-2 text-sm">
         <span className="font-semibold">Note: </span>

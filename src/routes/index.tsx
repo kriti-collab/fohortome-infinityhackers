@@ -15,11 +15,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { CategoryPicker } from "@/components/waste/category-picker";
 import { DisposalAdvice } from "@/components/waste/disposal-advice";
-import {
-  CATEGORY_LABELS,
-  isSelectableCategory,
-  type SelectableCategory,
-} from "@/data/categories";
+import { OrgCard } from "@/components/directory/org-card";
+import { useArea, sortByArea } from "@/hooks/use-area";
+import { CATEGORY_LABELS, isSelectableCategory, type SelectableCategory } from "@/data/categories";
+import { NO_LISTING_TEXT, organisationsFor } from "@/data/organisations";
 import { fingerprintFile, resizeToDataUrl, validateImageFile } from "@/lib/image";
 import { MAX_IMAGE_AWARDS_PER_DAY, type ImageAward } from "@/lib/progress/rules";
 import { recordImageAdvice } from "@/lib/progress/store";
@@ -39,7 +38,8 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "FohorToMe — Identify waste and dispose of it responsibly" },
       {
         property: "og:description",
-        content: "Small Things Make Big Change. Upload a waste photo and get clear disposal guidance.",
+        content:
+          "Small Things Make Big Change. Upload a waste photo and get clear disposal guidance.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -350,18 +350,19 @@ function Index() {
             </div>
           )}
 
-          {result && (
-            <ResultCard result={result} manual={manual} previewUrl={previewUrl} />
-          )}
+          {result && <ResultCard result={result} manual={manual} previewUrl={previewUrl} />}
 
-          {(phase.kind === "result" || (phase.kind === "error" && phase.error !== "invalid_image")) && (
+          {(phase.kind === "result" ||
+            (phase.kind === "error" && phase.error !== "invalid_image")) && (
             <div className="rounded-2xl border border-border bg-card p-5">
               {pickerOpen ? (
                 <CategoryPicker
                   value={category}
                   onChange={selectManual}
                   label={
-                    category ? "Choose the correct category" : "Choose a category to see disposal guidance"
+                    category
+                      ? "Choose the correct category"
+                      : "Choose a category to see disposal guidance"
                   }
                 />
               ) : (
@@ -393,6 +394,8 @@ function Index() {
             </div>
           )}
 
+          {category && phase.kind === "result" && <MatchingOrganisations category={category} />}
+
           {category && phase.kind !== "loading" && phase.kind !== "idle" && (
             <div className="rounded-2xl border border-border bg-card p-5 sm:p-7">
               {award && (
@@ -417,11 +420,44 @@ function Index() {
   );
 }
 
+function MatchingOrganisations({ category }: { category: SelectableCategory }) {
+  const [area] = useArea();
+  const orgs = sortByArea(organisationsFor(category), area);
+
+  return (
+    <section>
+      <h3 className="text-base font-bold">
+        Organisations that may collect {CATEGORY_LABELS[category]}
+      </h3>
+      {area && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          Organisations in or serving {area} are shown first.
+        </p>
+      )}
+      <div className="mt-3 space-y-3">
+        {orgs.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
+            {NO_LISTING_TEXT}
+          </p>
+        ) : (
+          orgs.map((org) => <OrgCard key={org.id} org={org} />)
+        )}
+      </div>
+    </section>
+  );
+}
+
 function HowItWorks() {
   const steps = [
     { title: "Upload a photo", body: "Pick or drag in one clear photo of a single waste item." },
-    { title: "Press Identify", body: "AI names the item and its waste category, or says it isn't sure." },
-    { title: "Follow the guidance", body: "See how to prepare and dispose of it, and who may collect it." },
+    {
+      title: "Press Identify",
+      body: "AI names the item and its waste category, or says it isn't sure.",
+    },
+    {
+      title: "Follow the guidance",
+      body: "See how to prepare and dispose of it, and who may collect it.",
+    },
   ];
   return (
     <ol className="space-y-3">
@@ -458,7 +494,10 @@ function ResultCard({
   const shownCategory = manual ?? result.category;
 
   return (
-    <article className="rounded-2xl border border-border bg-card p-5 sm:p-7" data-testid="result-card">
+    <article
+      className="rounded-2xl border border-border bg-card p-5 sm:p-7"
+      data-testid="result-card"
+    >
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
         {previewUrl && (
           <img
@@ -489,7 +528,9 @@ function ResultCard({
 
       <dl className="mt-5 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
         <div>
-          <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Item</dt>
+          <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Item
+          </dt>
           <dd className="mt-1 font-medium">{result.itemName ?? "Not identified"}</dd>
         </div>
         <div>

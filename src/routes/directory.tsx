@@ -1,15 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Search } from "lucide-react";
+import { MapPin, Search } from "lucide-react";
 import { z } from "zod";
 import { OrgCard } from "@/components/directory/org-card";
 import { CATEGORY_ICONS } from "@/components/waste/category-meta";
 import { Input } from "@/components/ui/input";
-import {
-  CATEGORY_LABELS,
-  SELECTABLE_CATEGORIES,
-  isSelectableCategory,
-} from "@/data/categories";
-import { NO_LISTING_TEXT, ORGANISATIONS } from "@/data/organisations";
+import { useArea, sortByArea } from "@/hooks/use-area";
+import { CATEGORY_LABELS, SELECTABLE_CATEGORIES, isSelectableCategory } from "@/data/categories";
+import { AREA_CHOICES, NO_LISTING_TEXT, ORGANISATIONS } from "@/data/organisations";
 import { cn } from "@/lib/utils";
 
 const searchSchema = z.object({
@@ -30,7 +27,8 @@ export const Route = createFileRoute("/directory")({
       { property: "og:title", content: "Recycling and collection directory — FohorToMe" },
       {
         property: "og:description",
-        content: "Find who accepts organic, paper, plastic, glass, metal, e-waste, textile and hazardous waste.",
+        content:
+          "Find who accepts organic, paper, plastic, glass, metal, e-waste, textile and hazardous waste.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -44,22 +42,27 @@ function Directory() {
   const navigate = Route.useNavigate();
   const query = search.q ?? "";
   const category = isSelectableCategory(search.category) ? search.category : null;
+  const [area, setArea] = useArea();
 
   const needle = query.trim().toLowerCase();
-  const results = ORGANISATIONS.filter((org) => {
-    if (category && !org.accepts.includes(category)) return false;
-    if (!needle) return true;
-    const haystack = [
-      org.name,
-      org.location,
-      org.note,
-      org.contact ?? "",
-      ...org.accepts.map((c) => CATEGORY_LABELS[c]),
-    ]
-      .join(" ")
-      .toLowerCase();
-    return haystack.includes(needle);
-  });
+  const results = sortByArea(
+    ORGANISATIONS.filter((org) => {
+      if (category && org.accepts.length > 0 && !org.accepts.includes(category)) return false;
+      if (!needle) return true;
+      const haystack = [
+        org.name,
+        org.location,
+        org.serves ?? "",
+        org.note,
+        org.contact ?? "",
+        ...org.accepts.map((c) => CATEGORY_LABELS[c]),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(needle);
+    }),
+    area,
+  );
 
   const setCategory = (next: string | null) =>
     navigate({
@@ -102,6 +105,29 @@ function Directory() {
         </div>
 
         <div className="mt-5">
+          <p className="text-sm font-semibold" id="area-label">
+            <MapPin className="mr-1 inline size-4 text-muted-foreground" aria-hidden="true" />
+            Your area
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2" role="group" aria-labelledby="area-label">
+            <FilterChip active={area === null} onClick={() => setArea(null)}>
+              Anywhere
+            </FilterChip>
+            {AREA_CHOICES.map((item) => (
+              <FilterChip key={item} active={area === item} onClick={() => setArea(item)}>
+                {item}
+              </FilterChip>
+            ))}
+          </div>
+          {area && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Showing organisations in or serving {area} first. Your choice is remembered on this
+              device.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-5">
           <p className="text-sm font-semibold" id="filter-label">
             Filter by waste type
           </p>
@@ -130,6 +156,7 @@ function Directory() {
         <p className="text-sm text-muted-foreground">
           {results.length} {results.length === 1 ? "listing" : "listings"}
           {category ? ` for ${CATEGORY_LABELS[category]}` : ""}
+          {area ? `, ${area} first` : ""}
         </p>
         {results.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border p-8 text-center">

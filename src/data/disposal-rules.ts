@@ -16,6 +16,15 @@ export interface DisposalRule {
   actions: [string, string, string];
   /** Extra warning shown prominently (e-waste, hazardous). */
   warning?: string;
+  /** Optional composting block, used for organic waste. */
+  composting?: CompostingGuide;
+}
+
+export interface CompostingGuide {
+  options: string[];
+  how: string[];
+  keepOut: string;
+  learnMoreUrl: string;
 }
 
 const LOCAL_NOTE =
@@ -52,6 +61,20 @@ export const DISPOSAL_RULES: Record<SelectableCategory, DisposalRule> = {
       "Plan meals and store leftovers so less food is thrown away.",
       "Try composting vegetable peels and tea leaves at home.",
     ],
+    composting: {
+      options: [
+        "Compost pit: dig a pit in a garden corner, add scraps and cover each layer with soil.",
+        "Compost bin: use any sturdy bin or bucket with a lid and small holes for air.",
+        "Compost pot without a garden: no garden needed — keep a covered pot or bucket on a balcony or veranda, or use a household composting kit.",
+      ],
+      how: [
+        "Mix wet scraps with dry leaves or torn cardboard.",
+        "Keep the mix moist, like a wrung-out sponge, and turn it regularly.",
+        "Use only fully decomposed compost as manure for plants.",
+      ],
+      keepOut: "Keep out meat, fish, dairy, oily food, pet waste, plastic and chemicals.",
+      learnMoreUrl: "https://www.epa.gov/recycle/composting-home",
+    },
   },
   paper_cardboard: {
     biodegradable: "yes",

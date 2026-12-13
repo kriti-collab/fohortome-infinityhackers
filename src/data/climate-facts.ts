@@ -2,35 +2,34 @@ export interface ClimateFact {
   id: string;
   text: string;
   source: string;
+  sourceUrl: string;
   scope: "global" | "nepal";
-  explanation: string;
+  explanation?: string;
 }
 
 /** Only facts approved by the project owner belong here. */
 export const CLIMATE_FACTS: ClimateFact[] = [
   {
     id: "aluminium-energy",
-    text: "Recycling aluminium uses about 95% less energy than producing new aluminium.",
+    text: "Recycling aluminium needs about 95% less energy than producing new aluminium.",
     source: "International Aluminium Institute",
+    sourceUrl:
+      "https://international-aluminium.org/landing/aluminium-recycling-saves-95-of-the-energy-needed-for-primary-aluminium-production/",
     scope: "global",
-    explanation:
-      "Making aluminium from ore takes a great deal of electricity. Melting down a used can skips most of that work.",
   },
   {
-    id: "glass-repeat",
-    text: "Glass can be recycled repeatedly without losing its quality.",
-    source: "Established glass recycling industry information",
+    id: "e-waste-hazard",
+    text: "E-waste is considered hazardous because it contains toxic materials.",
+    source: "World Health Organization",
+    sourceUrl: "https://www.who.int/news-room/fact-sheets/detail/electronic-waste-%28e-waste%29",
     scope: "global",
-    explanation:
-      "A glass bottle can be melted and shaped into a new bottle again and again, so keeping glass clean and separate is worth it.",
   },
   {
-    id: "batteries-hazard",
-    text: "Batteries and electronic devices can contain hazardous substances and should not be disposed of carelessly with ordinary household waste.",
-    source: "General environmental guidance",
+    id: "compost-no-meat",
+    text: "Home compost systems usually don't get hot enough to break down meat, dairy, grease and oil.",
+    source: "Hennepin County",
+    sourceUrl: "https://hennepin.us/Composting",
     scope: "global",
-    explanation:
-      "Keep old batteries, phones and chargers apart from the kitchen bin and hand them to a collector that accepts them.",
   },
 ];
 
@@ -45,15 +44,18 @@ export const PRACTICAL_ACTIONS: string[] = [
 export const SIMPLE_TERMS: { term: string; meaning: string }[] = [
   {
     term: "Biodegradable",
-    meaning: "Breaks down naturally over time with the help of microbes, like food scraps and leaves.",
+    meaning:
+      "Breaks down naturally over time with the help of microbes, like food scraps and leaves.",
   },
   {
     term: "Compostable",
-    meaning: "Can be turned into compost for soil under the right conditions. Not everything biodegradable composts well at home.",
+    meaning:
+      "Can be turned into compost for soil under the right conditions. Not everything biodegradable composts well at home.",
   },
   {
     term: "Recyclable",
-    meaning: "Can be processed into new material, but only if a collector or facility near you actually accepts it.",
+    meaning:
+      "Can be processed into new material, but only if a collector or facility near you actually accepts it.",
   },
   {
     term: "Reusable",
