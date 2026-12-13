@@ -2,32 +2,35 @@
 
 ## Product intent & audience
 
-- FohorToMe: an existing Nepal-focused waste-disposal guide website (originally built in Lovable with TanStack Start; Bolt work continues in the same repo on a vite-react framework setup).
-- Users look up how to dispose of materials, find local recycling organisations, read facts and Nepali waste-management news.
-- Directory contains exactly 8 approved organisations (Doko Recyclers, Khaalisisi, Avni Ventures, Sukhawati Store Foundation, EcoKabadi, Blue Waste To Value, Nepsemyak Sewa, Nepal Recycle Bank) — all "Not yet verified" with "Call before visiting"; missing fields left empty, nothing invented.
+- FohorToMe: Nepal-focused waste-disposal guide website (originally Lovable/TanStack Start, now Bolt vite-react setup). Users look up how to dispose of materials, find local recycling organisations, and read Nepal/world waste-management news and facts.
+- New "Green Impact" page with three tabs: My Green Impact (identified items, disposals logged, Green Points, challenges completed, 7-day stacked chart with learning/check-ins/disposals kept separate, recent activity, reset — all from browser localStorage, starting at zero), Green Rewards, and Campus Challenge.
+- Directory has 8 approved organisations; Nepal Recycle Bank shows only under "All" (app-only listing, no directions link).
 
 ## Brand personality & voice
 
-- Factual, cautious, public-service tone: never invents facts, organisations, or links; sources are cited and linked.
+- Factual, cautious, public-service tone: never invents facts, organisations, links, distances, prices, or ratings; sources cited and linked.
+- No certainty labels: "Verified"/"Not yet verified"/"Unsure"/"unverified" badges and the "provided by a user" sentence were removed — when AI can't identify a photo clearly it asks "Which type of waste is this?" with category buttons.
+- Green Rewards explicitly promises no physical rewards; certificate states activity is self-logged; no environmental-savings figures computed anywhere.
 
 ## Visual design & UX direction
 
-- Home results show matching organisations automatically under each result.
-- Directory has a remembered area choice (Kathmandu / Lalitpur / Bhaktapur); orgs located in or serving that area sort first everywhere; text search also matches "serves" areas.
-- Org cards show email, phone, website, and a "Get directions" link (Google Maps search by name + address) only when a street/area exists (hidden for app-only listings like Nepal Recycle Bank).
-- Organic disposal results include a composting block (pit/bin/pot incl. no-garden options, mixing/turning tips, only-fully-decomposed-compost rule, keep-out list) with EPA "Learn more" link.
-- Fact cards each display a clickable source link; Learn page has an articles section (each item with outlet, date, link, "Why it matters") and "Explore more" external links.
+- "Your location" is a remembered free-text field (replaced area dropdown/chips); common neighbourhoods (Banasthali, Kupondole, Sanothimi, etc.) map to Kathmandu/Lalitpur/Bhaktapur; orgs serving the matched area sort first.
+- Results show matching organisations automatically; at the very bottom, a "Top 2 options for you" block ranked by plain code (accepts waste type → serves area → offers pickup only if data says so → has phone/email/website), with 1–2 short reasons and Call/Directions buttons; unknown location is acknowledged and ranking proceeds on other criteria.
+- Learn page merges all news/articles into existing "In Nepal" and "Around the world" sections (separate articles section removed); cards show headline, publisher, date if given, link, one-line summary and "Why it matters" — only when the linked page could be opened; otherwise headline/publisher/link only.
+- Facts: exactly 12 sourced facts, 3 shown per visit with position remembered in localStorage.
+- Gentle fade/slide-up scroll-in animations (CSS + IntersectionObserver), small hover effects, smooth result reveal; respects reduced-motion; content visible if scripts fail.
+- Mobile: responsive grids, bottom nav bar with 5 items.
 
 ## Decisions, constraints & rationale
 
-- Small targeted edits only; do not rebuild, restyle, or change framework; project must stay Lovable-compatible.
-- Keep Lovable's built-in AI identification code and provider unchanged; if it doesn't run in Bolt preview, don't fake results — test other features by choosing a category manually.
-- Never commit API keys; no secrets in code or memory.
-- Only user-approved facts/articles/orgs/links allowed — no invented content.
-- Codebase has 12 tests; typecheck, tests, and build are the verification loop. Known npm peer-resolution quirk with bun.lock projects (fixed via legacy peer resolution). Previous stray-brace formatting issue in the organic rules file was fixed.
-- Nothing committed yet; changes left uncommitted.
+- Small targeted edits only; keep framework, design identity, AI provider/identification code, and working features; Lovable-compatible; no new heavy libraries (certificate downloads as a text file, not PDF).
+- "I disposed of this" button on results: +20 points, once per identified item, max 3/day, asks which organisation or method; identification points remain learning points and never count as disposals; all point values, levels (Seed/Sapling/Tree), and badges live in one config file; old constants rewired to it.
+- Campus Challenge: user types/picks a college, sees own contribution; leaderboard ranked by points per active participant using College A/B/C with a clear "Demo data: preview of the planned feature" banner.
+- Learn page contains 8 newly added sourced articles (4 summarised after fetch, 4 link-only because pages wouldn't open).
+- Verification loop: typecheck, 12 tests, production build — all passing. Known npm peer-resolution quirk with bun.lock projects (fixed via legacy peer resolution).
+- GitHub push to main not possible from the environment (no git repo); user must push. Nothing committed yet.
 
 ## Open questions & assumptions
 
-- Browser console couldn't be checked from the assistant side; user should verify no console errors in preview.
-- AI identification may not work in Bolt preview — unconfirmed whether it works for the user.
+- Mobile testing was code-level only; user should check preview, including console errors.
+- AI identification untouched; unconfirmed whether it runs in Bolt preview — test other features by choosing a category manually.

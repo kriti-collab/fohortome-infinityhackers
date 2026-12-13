@@ -1,14 +1,26 @@
 import { z } from "zod";
 import {
   CHALLENGES,
-  CHECKIN_POINTS,
-  COMPLETION_BONUS,
   type BadgeName,
   type Challenge,
 } from "@/data/challenges";
+import {
+  CHECKIN_POINTS,
+  COMPLETION_BONUS,
+  DISPOSAL_POINTS,
+  IMAGE_POINTS,
+  MAX_DISPOSALS_PER_DAY,
+  MAX_DISPOSALS_PER_ITEM,
+  MAX_IMAGE_AWARDS_PER_DAY,
+} from "./config";
 
-export const IMAGE_POINTS = 10;
-export const MAX_IMAGE_AWARDS_PER_DAY = 5;
+export {
+  CHECKIN_POINTS,
+  COMPLETION_BONUS,
+  IMAGE_POINTS,
+  MAX_IMAGE_AWARDS_PER_DAY,
+  DISPOSAL_POINTS,
+};
 const MAX_ACTIVITY = 30;
 const MAX_IMAGES = 1000;
 
@@ -17,6 +29,15 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const progressSchema = z.object({
   version: z.literal(1),
   images: z.array(z.object({ fp: z.string().min(1).max(200), day })).catch([]),
+  disposals: z
+    .array(
+      z.object({
+        fp: z.string().min(1).max(200),
+        day,
+        method: z.string().min(1).max(200),
+      }),
+    )
+    .catch([]),
   checkins: z.record(z.string(), z.array(day)).catch({}),
   activity: z
     .array(z.object({ at: z.string(), text: z.string().max(200), points: z.number().int() }))
@@ -27,7 +48,7 @@ export type Progress = z.infer<typeof progressSchema>;
 export type ChallengeId = Challenge["id"];
 
 export function emptyProgress(): Progress {
-  return { version: 1, images: [], checkins: {}, activity: [] };
+  return { version: 1, images: [], disposals: [], checkins: {}, activity: [] };
 }
 
 /** Local calendar day as YYYY-MM-DD. */
@@ -62,6 +83,7 @@ export function parseProgress(raw: string | null | undefined): Progress {
   return {
     version: 1,
     images: images.slice(-MAX_IMAGES),
+    disposals: parsed.data.disposals.slice(-MAX_IMAGES),
     checkins,
     activity: parsed.data.activity.slice(0, MAX_ACTIVITY),
   };
@@ -93,6 +115,37 @@ export function awardImage(
       ...progress,
       images: [...progress.images, { fp: fingerprint, day: today }],
       activity: withActivity(progress, now, `Viewed disposal advice: ${label}`, IMAGE_POINTS),
+    },
+  };
+}
+
+export type DisposalOutcome =
+  | "awarded"
+  | "already_logged"
+  | "daily_limit"
+  | "not_identified";
+
+/** +20 for logging a disposal of an identified item, once per item, at most three per day. */
+export function recordDisposal(
+  progress: Progress,
+  fingerprint: string | null,
+  method: string,
+  now: Date,
+): { progress: Progress; outcome: DisposalOutcome } {
+  if (!fingerprint) return { progress, outcome: "not_identified" };
+  if (progress.disposals.some((d) => d.fp === fingerprint)) {
+    return { progress, outcome: "already_logged" };
+  }
+  const today = localDay(now);
+  if (progress.disposals.filter((d) => d.day === today).length >= MAX_DISPOSALS_PER_DAY) {
+    return { progress, outcome: "daily_limit" };
+  }
+  return {
+    outcome: "awarded",
+    progress: {
+      ...progress,
+      disposals: [...progress.disposals, { fp: fingerprint, day: today, method }],
+      activity: withActivity(progress, now, `Logged a disposal: ${method}`, DISPOSAL_POINTS),
     },
   };
 }
@@ -149,7 +202,8 @@ export function checkIn(
 
 /** Points are always worked out from what was recorded, so a bonus can never be counted twice. */
 export function totalPoints(progress: Progress): number {
-  let points = progress.images.length * IMAGE_POINTS;
+  let points =
+    progress.images.length * IMAGE_POINTS + progress.disposals.length * DISPOSAL_POINTS;
   for (const challenge of CHALLENGES) {
     const done = Math.min((progress.checkins[challenge.id] ?? []).length, challenge.tasks.length);
     points += done * CHECKIN_POINTS;
@@ -162,6 +216,8 @@ export function earnedBadges(progress: Progress): BadgeName[] {
   const badges: BadgeName[] = [];
   if (progress.images.length >= 1) badges.push("First Upload");
   if (progress.images.length >= 5) badges.push("5 Items Sorted");
+  if (progress.disposals.length >= 1) badges.push("First Disposal");
+  if (progress.disposals.length >= 10) badges.push("10 Disposals");
   const finished = (id: ChallengeId) => {
     const challenge = CHALLENGES.find((c) => c.id === id);
     return !!challenge && (progress.checkins[id] ?? []).length >= challenge.tasks.length;

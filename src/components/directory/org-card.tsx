@@ -1,6 +1,4 @@
 import {
-  BadgeCheck,
-  CircleDashed,
   ExternalLink,
   Mail,
   MapPin,
@@ -14,9 +12,14 @@ function isLink(value: string) {
   return /^https?:\/\//.test(value);
 }
 
+function telHref(phone: string) {
+  return `tel:${phone.replace(/[^\d+]/g, "")}`;
+}
+
 function directionsUrl(org: Organisation) {
-  const query = `${org.name}, ${org.location}`;
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+    `${org.name}, ${org.location}`,
+  )}`;
 }
 
 export function OrgCard({ org }: { org: Organisation }) {
@@ -24,21 +27,8 @@ export function OrgCard({ org }: { org: Organisation }) {
   const hasPlace = !/^app-based/i.test(org.location);
 
   return (
-    <article className="rounded-xl border border-border bg-card p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <h3 className="min-w-0 text-lg font-bold">{org.name}</h3>
-        {org.verified ? (
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-leaf-soft px-2.5 py-1 text-xs font-semibold text-leaf">
-            <BadgeCheck className="size-3.5" aria-hidden="true" />
-            Verified
-          </span>
-        ) : (
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-marigold-soft px-2.5 py-1 text-xs font-semibold text-marigold-foreground">
-            <CircleDashed className="size-3.5" aria-hidden="true" />
-            Not yet verified
-          </span>
-        )}
-      </div>
+    <article className="reveal rounded-xl border border-border bg-card p-5">
+      <h3 className="min-w-0 text-lg font-bold">{org.name}</h3>
 
       <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
         <div>
@@ -47,7 +37,7 @@ export function OrgCard({ org }: { org: Organisation }) {
           </dt>
           <dd className="mt-1 flex flex-wrap gap-1.5">
             {org.accepts.length === 0 ? (
-              <span className="text-muted-foreground">Not confirmed</span>
+              <span className="text-muted-foreground">Ask the organisation</span>
             ) : (
               org.accepts.map((category) => (
                 <span key={category} className="rounded-md bg-secondary px-2 py-0.5 font-medium">
@@ -75,6 +65,23 @@ export function OrgCard({ org }: { org: Organisation }) {
             <Phone className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             {org.contact ?? <span className="text-muted-foreground">Not provided</span>}
           </dd>
+          {org.contacts.length > 0 && (
+            <dd className="mt-2 space-y-1">
+              {org.contacts.map((line) => (
+                <p key={line.label + line.phone} className="flex items-center gap-1.5">
+                  <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium">
+                    {line.label}
+                  </span>
+                  <a
+                    href={telHref(line.phone)}
+                    className="min-w-0 font-medium text-primary underline underline-offset-4"
+                  >
+                    {line.phone}
+                  </a>
+                </p>
+              ))}
+            </dd>
+          )}
         </div>
         <div>
           <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -118,27 +125,33 @@ export function OrgCard({ org }: { org: Organisation }) {
         </div>
       </dl>
 
-      {hasPlace && (
-        <a
-          href={directionsUrl(org)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline underline-offset-4"
-        >
-          <Navigation className="size-4" aria-hidden="true" />
-          Get directions
-        </a>
-      )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {hasPlace && (
+          <a
+            href={directionsUrl(org)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-sm font-semibold text-primary transition-colors hover:bg-leaf-soft"
+          >
+            <Navigation className="size-4" aria-hidden="true" />
+            Directions
+          </a>
+        )}
+        {org.contact && (
+          <a
+            href={telHref(org.contact)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-sm font-semibold text-primary transition-colors hover:bg-leaf-soft"
+          >
+            <Phone className="size-4" aria-hidden="true" />
+            Call
+          </a>
+        )}
+      </div>
 
       <p className="mt-4 rounded-lg bg-muted px-3 py-2 text-sm">
         <span className="font-semibold">Note: </span>
         {org.note}
       </p>
-      {!org.verified && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          These details were provided by a user and have not been independently confirmed.
-        </p>
-      )}
     </article>
   );
 }

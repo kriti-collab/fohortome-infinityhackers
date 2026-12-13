@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ChallengesRouteImport } from './routes/challenges'
 import { Route as DirectoryRouteImport } from './routes/directory'
+import { Route as ImpactRouteImport } from './routes/impact'
 import { Route as LearnRouteImport } from './routes/learn'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +30,11 @@ const DirectoryRoute = DirectoryRouteImport.update({
   path: '/directory',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ImpactRoute = ImpactRouteImport.update({
+  id: '/impact',
+  path: '/impact',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LearnRoute = LearnRouteImport.update({
   id: '/learn',
   path: '/learn',
@@ -39,12 +45,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/challenges': typeof ChallengesRoute
   '/directory': typeof DirectoryRoute
+  '/impact': typeof ImpactRoute
   '/learn': typeof LearnRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/challenges': typeof ChallengesRoute
   '/directory': typeof DirectoryRoute
+  '/impact': typeof ImpactRoute
   '/learn': typeof LearnRoute
 }
 export interface FileRoutesById {
@@ -52,20 +60,22 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/challenges': typeof ChallengesRoute
   '/directory': typeof DirectoryRoute
+  '/impact': typeof ImpactRoute
   '/learn': typeof LearnRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/challenges' | '/directory' | '/learn'
+  fullPaths: '/' | '/challenges' | '/directory' | '/impact' | '/learn'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/challenges' | '/directory' | '/learn'
-  id: '__root__' | '/' | '/challenges' | '/directory' | '/learn'
+  to: '/' | '/challenges' | '/directory' | '/impact' | '/learn'
+  id: '__root__' | '/' | '/challenges' | '/directory' | '/impact' | '/learn'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ChallengesRoute: typeof ChallengesRoute
   DirectoryRoute: typeof DirectoryRoute
+  ImpactRoute: typeof ImpactRoute
   LearnRoute: typeof LearnRoute
 }
 
@@ -92,6 +102,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DirectoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/impact': {
+      id: '/impact'
+      path: '/impact'
+      fullPath: '/impact'
+      preLoaderRoute: typeof ImpactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/learn': {
       id: '/learn'
       path: '/learn'
@@ -106,6 +123,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ChallengesRoute: ChallengesRoute,
   DirectoryRoute: DirectoryRoute,
+  ImpactRoute: ImpactRoute,
   LearnRoute: LearnRoute,
 }
 export const routeTree = rootRouteImport

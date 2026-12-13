@@ -4,14 +4,75 @@ export interface ClimateFact {
   source: string;
   sourceUrl: string;
   scope: "global" | "nepal";
-  explanation?: string;
 }
 
 /** Only facts approved by the project owner belong here. */
 export const CLIMATE_FACTS: ClimateFact[] = [
   {
+    id: "e-waste-2022",
+    text: "The world produced 62 million tonnes of e-waste in 2022.",
+    source: "UNITAR, Global E-waste Monitor 2024",
+    sourceUrl:
+      "https://unitar.org/about/news-stories/press/global-e-waste-monitor-2024-electronic-waste-rising-five-times-faster-documented-e-waste-recycling",
+    scope: "global",
+  },
+  {
+    id: "e-waste-22-3",
+    text: "Only 22.3% of 2022 e-waste was documented as properly collected and recycled.",
+    source: "UNITAR, Global E-waste Monitor 2024",
+    sourceUrl:
+      "https://unitar.org/about/news-stories/press/global-e-waste-monitor-2024-electronic-waste-rising-five-times-faster-documented-e-waste-recycling",
+    scope: "global",
+  },
+  {
+    id: "e-waste-2030",
+    text: "E-waste is projected to reach 82 million tonnes in 2030.",
+    source: "UNITAR, Global E-waste Monitor 2024",
+    sourceUrl:
+      "https://unitar.org/about/news-stories/press/global-e-waste-monitor-2024-electronic-waste-rising-five-times-faster-documented-e-waste-recycling",
+    scope: "global",
+  },
+  {
+    id: "e-waste-five-times",
+    text: "E-waste is growing five times faster than documented recycling.",
+    source: "UNITAR, Global E-waste Monitor 2024",
+    sourceUrl:
+      "https://unitar.org/about/news-stories/press/global-e-waste-monitor-2024-electronic-waste-rising-five-times-faster-documented-e-waste-recycling",
+    scope: "global",
+  },
+  {
+    id: "e-waste-borders",
+    text: "About 5.1 million tonnes of e-waste crossed borders in 2022.",
+    source: "UNITAR, Global E-waste Monitor 2024",
+    sourceUrl:
+      "https://unitar.org/about/news-stories/press/global-e-waste-monitor-2024-electronic-waste-rising-five-times-faster-documented-e-waste-recycling",
+    scope: "global",
+  },
+  {
+    id: "e-waste-metals",
+    text: "E-waste in 2022 held about 31 million tonnes of metals.",
+    source: "ITU",
+    sourceUrl: "https://www.itu.int/en/mediacentre/pages/pr-2024-03-20-e-waste-recycling.aspx",
+    scope: "global",
+  },
+  {
+    id: "food-waste-1b",
+    text: "The world wasted 1.05 billion tonnes of food in 2022.",
+    source: "UN Statistics Division, SDG Report 2024",
+    sourceUrl: "https://unstats.un.org/sdgs/report/2024/Goal-12/",
+    scope: "global",
+  },
+  {
+    id: "food-waste-ghg",
+    text: "Food loss and waste cause 8–10% of greenhouse gas emissions.",
+    source: "United Nations",
+    sourceUrl:
+      "https://www.un.org/sustainabledevelopment/goal-of-the-month-responsible-consumption-and-production",
+    scope: "global",
+  },
+  {
     id: "aluminium-energy",
-    text: "Recycling aluminium needs about 95% less energy than producing new aluminium.",
+    text: "Recycling aluminium needs about 95% less energy than making new.",
     source: "International Aluminium Institute",
     sourceUrl:
       "https://international-aluminium.org/landing/aluminium-recycling-saves-95-of-the-energy-needed-for-primary-aluminium-production/",
@@ -19,19 +80,56 @@ export const CLIMATE_FACTS: ClimateFact[] = [
   },
   {
     id: "e-waste-hazard",
-    text: "E-waste is considered hazardous because it contains toxic materials.",
+    text: "E-waste is hazardous because it contains toxic materials.",
     source: "World Health Organization",
-    sourceUrl: "https://www.who.int/news-room/fact-sheets/detail/electronic-waste-%28e-waste%29",
+    sourceUrl:
+      "https://www.who.int/news-room/fact-sheets/detail/electronic-waste-%28e-waste%29",
     scope: "global",
   },
   {
     id: "compost-no-meat",
-    text: "Home compost systems usually don't get hot enough to break down meat, dairy, grease and oil.",
+    text: "Home compost usually isn't hot enough to break down meat, dairy or grease.",
     source: "Hennepin County",
     sourceUrl: "https://hennepin.us/Composting",
     scope: "global",
   },
+  {
+    id: "kathmandu-burn-ban",
+    text: "Kathmandu prohibits burning waste and plastic.",
+    source: "Nepal News",
+    sourceUrl:
+      "https://english.nepalnews.com/s/capital/prohibition-on-incineration-of-plastic-waste-in-kathmandu-metropolitan-city-area/",
+    scope: "nepal",
+  },
 ];
+
+export const FACTS_PER_SESSION = 3;
+const FACTS_STORAGE_KEY = "fohortome.facts-offset.v1";
+
+/** Picks the next batch of facts for this visit, remembering the position across visits. */
+export function pickFactsForSession(): ClimateFact[] {
+  const total = CLIMATE_FACTS.length;
+  if (total === 0) return [];
+  let offset = 0;
+  try {
+    const raw = window.localStorage.getItem(FACTS_STORAGE_KEY);
+    const parsed = Number.parseInt(raw ?? "0", 10);
+    if (Number.isInteger(parsed) && parsed >= 0 && parsed < total) offset = parsed;
+  } catch {
+    offset = 0;
+  }
+  const next: ClimateFact[] = [];
+  for (let i = 0; i < Math.min(FACTS_PER_SESSION, total); i++) {
+    const fact = CLIMATE_FACTS[(offset + i) % total];
+    if (fact) next.push(fact);
+  }
+  try {
+    window.localStorage.setItem(FACTS_STORAGE_KEY, String((offset + FACTS_PER_SESSION) % total));
+  } catch {
+    // Storage unavailable: the same first batch shows every visit.
+  }
+  return next;
+}
 
 export const PRACTICAL_ACTIONS: string[] = [
   "Keep wet waste (food scraps) and dry waste (paper, plastic, metal, glass) in separate bins at home.",

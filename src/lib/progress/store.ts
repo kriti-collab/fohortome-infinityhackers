@@ -4,7 +4,9 @@ import {
   checkIn,
   emptyProgress,
   parseProgress,
+  recordDisposal,
   type ChallengeId,
+  type DisposalOutcome,
   type Progress,
 } from "./rules";
 
@@ -65,6 +67,21 @@ export function recordCheckIn(challengeId: ChallengeId) {
   const { progress, outcome } = checkIn(read(), challengeId, new Date());
   if (outcome === "checked_in" || outcome === "completed") write(progress);
   return outcome;
+}
+
+export function logDisposal(
+  fingerprint: string | null,
+  method: string,
+): DisposalOutcome {
+  const { progress, outcome } = recordDisposal(read(), fingerprint, method, new Date());
+  if (outcome === "awarded") write(progress);
+  return outcome;
+}
+
+/** The fingerprint of an item that already has a logged disposal, if any. */
+export function hasDisposal(progress: Progress | null, fingerprint: string | null): boolean {
+  if (!progress || !fingerprint) return false;
+  return progress.disposals.some((d) => d.fp === fingerprint);
 }
 
 export function resetProgress() {

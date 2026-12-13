@@ -4,8 +4,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import {
   CircleAlert,
+  CheckCircle2,
   ImageUp,
   Loader2,
+  Navigation,
+  Phone,
+  Recycle,
   ScanSearch,
   ShieldCheck,
   Sparkles,
@@ -13,15 +17,35 @@ import {
   UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { CategoryPicker } from "@/components/waste/category-picker";
 import { DisposalAdvice } from "@/components/waste/disposal-advice";
 import { OrgCard } from "@/components/directory/org-card";
-import { useArea, sortByArea } from "@/hooks/use-area";
+import { useLocation, sortByArea } from "@/hooks/use-area";
 import { CATEGORY_LABELS, isSelectableCategory, type SelectableCategory } from "@/data/categories";
-import { NO_LISTING_TEXT, organisationsFor } from "@/data/organisations";
+import {
+  NO_LISTING_TEXT,
+  organisationsFor,
+  rankForCategory,
+  resolveArea,
+} from "@/data/organisations";
 import { fingerprintFile, resizeToDataUrl, validateImageFile } from "@/lib/image";
-import { MAX_IMAGE_AWARDS_PER_DAY, type ImageAward } from "@/lib/progress/rules";
-import { recordImageAdvice } from "@/lib/progress/store";
+import {
+  DISPOSAL_POINTS,
+  MAX_DISPOSALS_PER_DAY,
+  MAX_IMAGE_AWARDS_PER_DAY,
+} from "@/lib/progress/config";
+import type { DisposalOutcome, ImageAward } from "@/lib/progress/rules";
+import { hasDisposal, logDisposal, recordImageAdvice, useProgress } from "@/lib/progress/store";
 import { cn } from "@/lib/utils";
 import { identifyWaste } from "@/lib/waste/identify.functions";
 import type { IdentifyErrorCode, WasteAnalysis } from "@/lib/waste/schema";
@@ -106,6 +130,7 @@ function Index() {
   const [manual, setManual] = useState<SelectableCategory | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [award, setAward] = useState<ImageAward | null>(null);
+  const [disposeOutcome, setDisposeOutcome] = useState<DisposalOutcome | null>(null);
 
   useEffect(() => {
     if (!file) {
@@ -125,6 +150,7 @@ function Index() {
     setManual(null);
     setPickerOpen(false);
     setAward(null);
+    setDisposeOutcome(null);
   };
 
   const chooseFile = (next: File | undefined) => {
@@ -412,8 +438,18 @@ function Index() {
                 </p>
               )}
               <DisposalAdvice category={category} />
+              {fingerprint && (
+                <DisposeSection
+                  fingerprint={fingerprint}
+                  category={category}
+                  outcome={disposeOutcome}
+                  onOutcome={setDisposeOutcome}
+                />
+              )}
             </div>
           )}
+
+          {category && phase.kind === "result" && <TopPicks category={category} />}
         </section>
       </div>
     </div>
@@ -421,7 +457,8 @@ function Index() {
 }
 
 function MatchingOrganisations({ category }: { category: SelectableCategory }) {
-  const [area] = useArea();
+  const [location] = useLocation();
+  const area = location.trim() ? resolveArea(location) : null;
   const orgs = sortByArea(organisationsFor(category), area);
 
   return (
@@ -444,6 +481,174 @@ function MatchingOrganisations({ category }: { category: SelectableCategory }) {
         )}
       </div>
     </section>
+  );
+}
+
+function TopPicks({ category }: { category: SelectableCategory }) {
+  const [location] = useLocation();
+  const area = location.trim() ? resolveArea(location) : null;
+  const picks = rankForCategory(category, area).slice(0, 2);
+  if (picks.length === 0) return null;
+
+  return (
+    <section
+      className="reveal rounded-2xl border border-border bg-card p-5 sm:p-7"
+      data-testid="top-picks"
+    >
+      <h3 className="text-xl font-bold">Top 2 options for you</h3>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Ranked from our directory: accepts {CATEGORY_LABELS[category].toLowerCase()}
+        {area ? `, serves ${area}` : ""}, pickup where offered, then contact details.
+      </p>
+      {location.trim() !== "" && !area && (
+        <p className="mt-2 rounded-lg bg-marigold-soft px-3 py-2 text-sm text-marigold-foreground">
+          We don't recognise "{location.trim()}" yet, so these are ranked without your area. Try a
+          neighbourhood such as Banasthali, Kupondole or Sanothimi.
+        </p>
+      )}
+      <ul className="mt-4 space-y-3">
+        {picks.map(({ org, reasons }, index) => (
+          <li
+            key={org.id}
+            className="rounded-xl border border-border bg-surface p-4"
+            data-testid={index === 0 ? "top-pick-first" : undefined}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-bold">
+                {index + 1}. {org.name}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {org.contact && (
+                  <Button asChild size="sm" variant="outline">
+                    <a href={`tel:${org.contact.replace(/[^\d+]/g, "")}`}>
+                      <Phone aria-hidden="true" />
+                      Call
+                    </a>
+                  </Button>
+                )}
+                <Button asChild size="sm" variant="outline">
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                      `${org.name}, ${org.location}`,
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Navigation aria-hidden="true" />
+                    Directions
+                  </a>
+                </Button>
+              </div>
+            </div>
+            <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+              {reasons.map((reason) => (
+                <li key={reason} className="flex items-center gap-1.5">
+                  <CheckCircle2 className="size-3.5 shrink-0 text-leaf" aria-hidden="true" />
+                  {reason}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const FALLBACK_DISPOSAL_METHODS = [
+  "Municipal / ward collection",
+  "Local scrapper (kabadi)",
+  "Reused at home",
+  "Other",
+];
+
+function DisposeSection({
+  fingerprint,
+  category,
+  outcome,
+  onOutcome,
+}: {
+  fingerprint: string | null;
+  category: SelectableCategory;
+  outcome: DisposalOutcome | null;
+  onOutcome: (outcome: DisposalOutcome) => void;
+}) {
+  const progress = useProgress();
+  const [open, setOpen] = useState(false);
+  const [method, setMethod] = useState("");
+  const already = hasDisposal(progress ?? null, fingerprint);  const options = [...organisationsFor(category).map((org) => org.name), ...FALLBACK_DISPOSAL_METHODS];
+
+  const submit = () => {
+    if (!method) return;
+    onOutcome(logDisposal(fingerprint, method));
+    setOpen(false);
+  };
+
+  return (
+    <div
+      className="mt-6 rounded-xl border border-border bg-leaf-soft p-4"
+      data-testid="dispose-section"
+    >
+      {already ? (
+        <p className="flex items-center gap-2 text-sm font-medium text-leaf">
+          <CheckCircle2 className="size-4" aria-hidden="true" />
+          Disposal logged for this item. Points are on your Green Impact page.
+        </p>
+      ) : outcome === "daily_limit" ? (
+        <p className="text-sm font-medium text-marigold-foreground">
+          You've reached today's limit of {MAX_DISPOSALS_PER_DAY} disposal rewards. You can still
+          log the disposal tomorrow; new rewards resume then.
+        </p>
+      ) : (
+        <>
+          <p className="text-sm leading-relaxed">
+            Disposed of this item? Log it and earn +{DISPOSAL_POINTS} points — once per item, up
+            to {MAX_DISPOSALS_PER_DAY} a day.
+          </p>
+          <Button type="button" className="mt-3" onClick={() => setOpen(true)}>
+            <Recycle aria-hidden="true" />
+            I disposed of this
+          </Button>
+          {outcome === "not_identified" && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Only items identified from a photo can earn disposal points.
+            </p>
+          )}
+        </>
+      )}
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>How did you dispose of it?</DialogTitle>
+            <DialogDescription>
+              Pick the organisation or method you used. This is self-logged and stays on this
+              device.
+            </DialogDescription>
+          </DialogHeader>
+          <RadioGroup value={method} onValueChange={setMethod} className="grid gap-2">
+            {options.map((option) => (
+              <Label
+                key={option}
+                htmlFor={`method-${option}`}
+                className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3 text-sm font-normal transition-colors hover:bg-secondary"
+              >
+                <RadioGroupItem value={option} id={`method-${option}`} />
+                {option}
+              </Label>
+            ))}
+          </RadioGroup>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={submit} disabled={!method}>
+              Log disposal (+{DISPOSAL_POINTS})
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 
@@ -489,7 +694,7 @@ function ResultCard({
     result.status === "ok"
       ? (result.itemName ?? "Identified item")
       : result.status === "unsure"
-        ? "We're not sure what this is"
+        ? "Which type of waste is this?"
         : "This doesn't look like waste";
   const shownCategory = manual ?? result.category;
 
@@ -519,7 +724,7 @@ function ResultCard({
             {result.status === "ok"
               ? "Identified by AI"
               : result.status === "unsure"
-                ? "AI is unsure"
+                ? "Needs your input"
                 : "AI: not waste"}
           </p>
           <h2 className="mt-2 text-2xl font-bold sm:text-3xl">{heading}</h2>
@@ -563,12 +768,6 @@ function ResultCard({
             Material
           </dt>
           <dd className="mt-1 font-medium">{result.material ?? "Not identified"}</dd>
-        </div>
-        <div>
-          <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            AI confidence
-          </dt>
-          <dd className="mt-1 font-medium">{result.confidence === "sure" ? "Sure" : "Unsure"}</dd>
         </div>
         <div className="sm:col-span-2">
           <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">

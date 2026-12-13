@@ -56,6 +56,8 @@ export const Route = createFileRoute("/challenges")({
 const BADGE_HINT: Record<(typeof BADGES)[number], string> = {
   "First Upload": "View disposal advice for your first photo",
   "5 Items Sorted": "View disposal advice for five different photos",
+  "First Disposal": "Log your first disposal on the Green Impact page",
+  "10 Disposals": "Log ten disposals in total",
   "5-Day Finisher": "Finish Waste Sorting Starter",
   "10-Day Finisher": "Finish Less Waste",
 };

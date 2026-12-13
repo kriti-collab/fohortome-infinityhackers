@@ -1,36 +1,40 @@
 import { useCallback, useEffect, useState } from "react";
-import { AREA_CHOICES, type Area } from "@/data/organisations";
+import { resolveArea, type Area } from "@/data/organisations";
 
-const STORAGE_KEY = "fohortome-area";
+const STORAGE_KEY = "fohortome-location";
 
-function readArea(): Area | null {
+function readLocation(): string {
   try {
-    const value = window.localStorage.getItem(STORAGE_KEY);
-    return AREA_CHOICES.includes(value as Area) ? (value as Area) : null;
+    return window.localStorage.getItem(STORAGE_KEY) ?? "";
   } catch {
-    return null;
+    return "";
   }
 }
 
-/** The visitor's area choice, remembered on this device. */
-export function useArea(): [Area | null, (area: Area | null) => void] {
-  const [area, setArea] = useState<Area | null>(null);
+/** The visitor's free-text location, remembered on this device. */
+export function useLocation(): [string, (next: string) => void] {
+  const [location, setLocation] = useState("");
 
   useEffect(() => {
-    setArea(readArea());
+    setLocation(readLocation());
   }, []);
 
-  const update = useCallback((next: Area | null) => {
-    setArea(next);
+  const update = useCallback((next: string) => {
+    setLocation(next);
     try {
-      if (next === null) window.localStorage.removeItem(STORAGE_KEY);
+      if (next.trim() === "") window.localStorage.removeItem(STORAGE_KEY);
       else window.localStorage.setItem(STORAGE_KEY, next);
     } catch {
       // Storage may be unavailable (private mode); the choice still applies now.
     }
   }, []);
 
-  return [area, update];
+  return [location, update];
+}
+
+/** The area a saved location resolves to, or null when it isn't recognised. */
+export function useResolvedArea(location: string): Area | null {
+  return location.trim() ? resolveArea(location) : null;
 }
 
 /** Organisations located in or serving the chosen area first, name second. */

@@ -43,5 +43,12 @@ export const CHALLENGES: Challenge[] = [
   },
 ];
 
-export const BADGES = ["First Upload", "5 Items Sorted", "5-Day Finisher", "10-Day Finisher"] as const;
+export const BADGES = [
+  "First Upload",
+  "5 Items Sorted",
+  "First Disposal",
+  "10 Disposals",
+  "5-Day Finisher",
+  "10-Day Finisher",
+] as const;
 export type BadgeName = (typeof BADGES)[number];

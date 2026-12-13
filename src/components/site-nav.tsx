@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { BookOpen, Camera, MapPin, Trophy } from "lucide-react";
+import { BookOpen, Camera, Leaf, MapPin, Trophy } from "lucide-react";
 import { useProgress } from "@/lib/progress/store";
 import { totalPoints } from "@/lib/progress/rules";
 
 const NAV = [
   { to: "/", label: "Home", icon: Camera },
   { to: "/directory", label: "Directory", icon: MapPin },
+  { to: "/impact", label: "Green Impact", icon: Leaf },
   { to: "/challenges", label: "Challenges", icon: Trophy },
   { to: "/learn", label: "Learn", icon: BookOpen },
 ] as const;
@@ -67,7 +68,7 @@ export function SiteHeader() {
 
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-card md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card md:hidden"
       >
         {NAV.map((item) => (
           <Link
