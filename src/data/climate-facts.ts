@@ -18,7 +18,7 @@ export const CLIMATE_FACTS: ClimateFact[] = [
   },
   {
     id: "e-waste-22-3",
-    text: "Only 22.3% of 2022 e-waste was documented as properly collected and recycled.",
+    text: "Only 22.3% of it was documented as properly collected and recycled.",
     source: "UNITAR, Global E-waste Monitor 2024",
     sourceUrl:
       "https://unitar.org/about/news-stories/press/global-e-waste-monitor-2024-electronic-waste-rising-five-times-faster-documented-e-waste-recycling",
@@ -82,8 +82,7 @@ export const CLIMATE_FACTS: ClimateFact[] = [
     id: "e-waste-hazard",
     text: "E-waste is hazardous because it contains toxic materials.",
     source: "World Health Organization",
-    sourceUrl:
-      "https://www.who.int/news-room/fact-sheets/detail/electronic-waste-%28e-waste%29",
+    sourceUrl: "https://www.who.int/news-room/fact-sheets/detail/electronic-waste-%28e-waste%29",
     scope: "global",
   },
   {

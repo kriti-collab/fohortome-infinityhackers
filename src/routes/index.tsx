@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ImageUp,
   Loader2,
+  MapPin,
   Navigation,
   Phone,
   Recycle,
@@ -32,6 +33,7 @@ import { DisposalAdvice } from "@/components/waste/disposal-advice";
 import { OrgCard } from "@/components/directory/org-card";
 import { useLocation, sortByArea } from "@/hooks/use-area";
 import { CATEGORY_LABELS, isSelectableCategory, type SelectableCategory } from "@/data/categories";
+import { CLIMATE_FACTS, type ClimateFact } from "@/data/climate-facts";
 import {
   NO_LISTING_TEXT,
   organisationsFor,
@@ -117,6 +119,8 @@ const AWARD_TEXT: Record<ImageAward, string> = {
 
 function Index() {
   const identify = useServerFn(identifyWaste);
+  const [location, setLocation] = useLocation();
+  const [funFact, setFunFact] = useState<ClimateFact | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef(0);
   const awardedFor = useRef<string | null>(null);
@@ -131,6 +135,11 @@ function Index() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [award, setAward] = useState<ImageAward | null>(null);
   const [disposeOutcome, setDisposeOutcome] = useState<DisposalOutcome | null>(null);
+
+  useEffect(() => {
+    if (CLIMATE_FACTS.length === 0) return;
+    setFunFact(CLIMATE_FACTS[Math.floor(Math.random() * CLIMATE_FACTS.length)]);
+  }, []);
 
   useEffect(() => {
     if (!file) {
@@ -244,6 +253,9 @@ function Index() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="max-w-2xl">
+        <p className="text-lg font-bold text-leaf">
+          You sort it. We reward it. The Earth thanks you.
+        </p>
         <p className="text-sm font-semibold uppercase tracking-widest text-primary">
           Small Things Make Big Change.
         </p>
@@ -256,11 +268,61 @@ function Index() {
         </p>
       </div>
 
+      {funFact && (
+        <section
+          className="mt-6 rounded-2xl border border-border bg-leaf-soft p-5"
+          aria-label="Fun fact"
+        >
+          <p className="text-xs font-semibold uppercase tracking-widest text-leaf">Fun fact</p>
+          <p className="mt-2 font-semibold leading-snug">{funFact.text}</p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Source:{" "}
+            <a
+              href={funFact.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-primary underline underline-offset-4"
+            >
+              {funFact.source}
+            </a>
+          </p>
+        </section>
+      )}
+
+      <div
+        className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-5 py-4"
+        aria-label="How it works"
+      >
+        {["Upload", "Learn", "Dispose", "Earn"].map((step, index) => (
+          <div key={step} className="contents">
+            {index > 0 && (
+              <span className="text-muted-foreground" aria-hidden="true">
+                →
+              </span>
+            )}
+            <span className="font-semibold">{step}</span>
+          </div>
+        ))}
+      </div>
+
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
         <section
           aria-label="Upload a waste photo"
           className="rounded-2xl border border-border bg-card p-4 shadow-lift sm:p-6 lg:sticky lg:top-24"
         >
+          <label htmlFor="location-input" className="text-sm font-semibold">
+            <MapPin className="mr-1 inline size-4 text-muted-foreground" aria-hidden="true" />
+            Your location
+          </label>
+          <input
+            id="location-input"
+            type="text"
+            value={location}
+            placeholder="e.g. Banasthali, Kupondole, Bhaktapur"
+            className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+            onChange={(event) => setLocation(event.target.value)}
+          />
+
           <input
             ref={inputRef}
             id="waste-photo"
@@ -296,7 +358,7 @@ function Index() {
               onDragLeave={() => setDragging(false)}
               onDrop={onDrop}
               className={cn(
-                "flex flex-col items-center rounded-xl border-2 border-dashed px-6 py-12 text-center transition-colors",
+                "mt-4 flex flex-col items-center rounded-xl border-2 border-dashed px-6 py-12 text-center transition-colors",
                 dragging ? "border-primary bg-leaf-soft" : "border-input bg-surface",
               )}
             >
@@ -310,6 +372,10 @@ function Index() {
               </Button>
             </div>
           )}
+
+          <p className="mt-3 text-center text-sm text-muted-foreground">
+            Works best with one item, in good light
+          </p>
 
           {fileError && (
             <p
@@ -452,6 +518,24 @@ function Index() {
           {category && phase.kind === "result" && <TopPicks category={category} />}
         </section>
       </div>
+
+      <section className="reveal mt-10 rounded-2xl border border-border bg-card p-6 sm:p-8">
+        <h2 className="text-2xl font-bold">About FohorToMe</h2>
+        <div className="mt-4 grid gap-4 text-sm leading-relaxed sm:grid-cols-3">
+          <p>
+            <span className="font-semibold">The problem:</span> Waste is often mixed and people are
+            unsure where it should go.
+          </p>
+          <p>
+            <span className="font-semibold">Our solution:</span> Identify waste, learn how to
+            prepare it and find responsible disposal options.
+          </p>
+          <p>
+            <span className="font-semibold">Slogan:</span> You sort it. We reward it. The Earth
+            thanks you.
+          </p>
+        </div>
+      </section>
     </div>
   );
 }
@@ -488,22 +572,42 @@ function TopPicks({ category }: { category: SelectableCategory }) {
   const [location] = useLocation();
   const area = location.trim() ? resolveArea(location) : null;
   const picks = rankForCategory(category, area).slice(0, 2);
-  if (picks.length === 0) return null;
+  if (picks.length === 0) {
+    return (
+      <section
+        className="reveal rounded-2xl border border-border bg-card p-5 sm:p-7"
+        data-testid="top-picks"
+      >
+        <h3 className="text-xl font-bold">Top disposal options</h3>
+        <p className="mt-2 text-sm text-muted-foreground">No listing for your area yet</p>
+      </section>
+    );
+  }
 
   return (
     <section
       className="reveal rounded-2xl border border-border bg-card p-5 sm:p-7"
       data-testid="top-picks"
     >
-      <h3 className="text-xl font-bold">Top 2 options for you</h3>
+      <h3 className="text-xl font-bold">
+        {picks.length === 1 ? "Top option for you" : "Top 2 options for you"}
+      </h3>
+      <p className="mt-2 text-sm font-semibold">
+        Call ahead, and keep waste clean, dry and separated
+      </p>
       <p className="mt-1 text-sm text-muted-foreground">
         Ranked from our directory: accepts {CATEGORY_LABELS[category].toLowerCase()}
         {area ? `, serves ${area}` : ""}, pickup where offered, then contact details.
       </p>
+      {location.trim() === "" && (
+        <p className="mt-2 rounded-lg bg-marigold-soft px-3 py-2 text-sm text-marigold-foreground">
+          Your location is empty, so these are ranked by waste type and contact options.
+        </p>
+      )}
       {location.trim() !== "" && !area && (
         <p className="mt-2 rounded-lg bg-marigold-soft px-3 py-2 text-sm text-marigold-foreground">
-          We don't recognise "{location.trim()}" yet, so these are ranked without your area. Try a
-          neighbourhood such as Banasthali, Kupondole or Sanothimi.
+          We don't recognise "{location.trim()}" yet, so these are ranked by waste type and contact
+          options. Try a neighbourhood such as Banasthali, Kupondole or Sanothimi.
         </p>
       )}
       <ul className="mt-4 space-y-3">
@@ -576,7 +680,11 @@ function DisposeSection({
   const progress = useProgress();
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState("");
-  const already = hasDisposal(progress ?? null, fingerprint);  const options = [...organisationsFor(category).map((org) => org.name), ...FALLBACK_DISPOSAL_METHODS];
+  const already = hasDisposal(progress ?? null, fingerprint);
+  const options = [
+    ...organisationsFor(category).map((org) => org.name),
+    ...FALLBACK_DISPOSAL_METHODS,
+  ];
 
   const submit = () => {
     if (!method) return;
@@ -602,12 +710,11 @@ function DisposeSection({
       ) : (
         <>
           <p className="text-sm leading-relaxed">
-            Disposed of this item? Log it and earn +{DISPOSAL_POINTS} points — once per item, up
-            to {MAX_DISPOSALS_PER_DAY} a day.
+            Disposed of this item? Log it and earn +{DISPOSAL_POINTS} points — once per item, up to{" "}
+            {MAX_DISPOSALS_PER_DAY} a day.
           </p>
           <Button type="button" className="mt-3" onClick={() => setOpen(true)}>
-            <Recycle aria-hidden="true" />
-            I disposed of this
+            <Recycle aria-hidden="true" />I disposed of this
           </Button>
           {outcome === "not_identified" && (
             <p className="mt-2 text-xs text-muted-foreground">
