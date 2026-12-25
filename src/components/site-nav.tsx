@@ -1,10 +1,12 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, Camera, Leaf, MapPin, Trophy } from "lucide-react";
 import { useProgress } from "@/lib/progress/store";
 import { totalPoints } from "@/lib/progress/rules";
 import { AnimatedNumber } from "@/components/animated-number";
 import { LeafBurst } from "@/components/leaf-burst";
+import { ScrollProgress } from "@/components/scroll-progress";
+import { cn } from "@/lib/utils";
 
 const NAV = [
   { to: "/", label: "Home", icon: Camera },
@@ -58,26 +60,65 @@ function PointsChip() {
 }
 
 export function SiteHeader() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const listRef = useRef<HTMLDivElement>(null);
+  const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 8);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+
+  useEffect(() => {
+    const container = listRef.current;
+    if (!container) return;
+    const active = container.querySelector<HTMLElement>("[data-active-tab=true]");
+    setIndicator(
+      active
+        ? { left: active.offsetLeft, width: active.offsetWidth }
+        : null,
+    );
+  }, [pathname]);
+
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
+      <ScrollProgress />
+      <header
+        className={cn(
+          "sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md transition-colors duration-300",
+          scrolled && "header-blur",
+        )}
+      >
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
           <Link to="/" className="flex min-w-0 items-center gap-2.5">
             <Logo className="size-9 shrink-0" />
             <span className="font-display text-xl font-bold tracking-tight">FohorToMe</span>
           </Link>
-          <nav aria-label="Main" className="ml-auto hidden items-center gap-1 md:flex">
-            {NAV.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                activeOptions={{ exact: item.to === "/" }}
-                className="nav-link rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                activeProps={{ className: "nav-link-active bg-secondary text-foreground" }}
-              >
-                {item.label}
-              </Link>
-            ))}
+          <nav aria-label="Main" className="relative ml-auto hidden items-center gap-1 md:flex">
+            <div ref={listRef} className="contents">
+              {NAV.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  activeOptions={{ exact: item.to === "/" }}
+                  className="nav-link rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  activeProps={{ className: "nav-link-active bg-secondary text-foreground" }}
+                  data-active-tab={item.to === pathname ? "true" : undefined}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+            {indicator && (
+              <span
+                className="nav-indicator hidden md:block"
+                style={{ left: indicator.left, width: indicator.width }}
+                aria-hidden="true"
+              />
+            )}
           </nav>
           <div className="ml-auto md:ml-2">
             <PointsChip />
