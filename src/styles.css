@@ -914,3 +914,39 @@
     animation-duration: 2.4s;
   }
 }
+
+.home-page {
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+}
+
+.home-page::before,
+.home-page::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 18rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in oklab, var(--primary) 22%, transparent), transparent 70%);
+  filter: blur(18px);
+  pointer-events: none;
+}
+
+.home-page::before {
+  top: 26rem;
+  left: max(0px, calc((100vw - 1100px) / 2 - 7rem));
+}
+
+.home-page::after {
+  top: 76rem;
+  right: max(0px, calc((100vw - 1100px) / 2 - 7rem));
+}
+
+@media (max-width: 1279px) {
+  .home-page::before,
+  .home-page::after {
+    display: none;
+  }
+}

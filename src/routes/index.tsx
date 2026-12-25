@@ -327,26 +327,10 @@ function Index() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-      <div className="max-w-2xl">
-        <p className="text-lg font-bold text-leaf">
-          You sort it. We reward it. The Earth thanks you.
-        </p>
-        <p className="text-sm font-semibold uppercase tracking-widest text-primary">
-          Small Things Make Big Change.
-        </p>
-        <h1 className="mt-3 text-4xl font-extrabold leading-[1.05] sm:text-5xl">
-          Not sure where your waste goes? Show us a photo.
-        </h1>
-        <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
-          FohorToMe identifies the item, then tells you how to prepare it, dispose of it
-          responsibly, and who may collect it.
-        </p>
-      </div>
-
+    <div className="home-page px-4 py-8 sm:px-6 sm:py-12">
       {funFact && (
         <section
-          className="relative mt-8 flex min-h-[32vh] items-center overflow-hidden rounded-3xl border border-leaf/20 bg-leaf-soft p-7 shadow-lift sm:p-10 lg:min-h-[40vh] lg:p-14"
+          className="fact-card relative mx-auto flex min-h-[32vh] w-full max-w-[1100px] items-center justify-center overflow-hidden rounded-3xl border border-leaf/20 bg-leaf-soft p-7 text-center shadow-lift sm:p-10 lg:min-h-[40vh] lg:p-14"
           aria-labelledby="earth-fact-title"
         >
           <Leaf
@@ -379,8 +363,11 @@ function Index() {
       )}
 
       {latestNews.length > 0 && (
-        <section className="mt-8" aria-labelledby="latest-climate-news-title">
-          <div className="flex items-center gap-3">
+        <section
+          className="mx-auto mt-12 max-w-[1100px]"
+          aria-labelledby="latest-climate-news-title"
+        >
+          <div className="flex flex-wrap items-center justify-center gap-3 text-center">
             <h2 id="latest-climate-news-title" className="text-2xl font-bold">
               Latest from UNEP and the UN
             </h2>
@@ -408,10 +395,24 @@ function Index() {
         </section>
       )}
 
-      <HowItWorks />
+      <section className="mx-auto mt-12 max-w-[720px] text-center">
+        <p className="text-sm font-semibold uppercase tracking-widest text-primary">
+          Small Things Make Big Change.
+        </p>
+        <h1 className="mt-3 text-4xl font-extrabold leading-[1.05] sm:text-5xl">
+          Not sure how to dispose of it?
+        </h1>
+        <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
+          FohorToMe identifies the item, then tells you how to prepare it, dispose of it
+          responsibly, and who may collect it.
+        </p>
+        <p className="mt-4 text-lg font-bold text-leaf">
+          You sort it. We reward it. The Earth thanks you.
+        </p>
+      </section>
 
-      <div className="mt-8 max-w-xl">
-        <label htmlFor="location-input" className="text-sm font-semibold">
+      <div className="mx-auto mt-12 max-w-[720px] text-center">
+        <label htmlFor="location-input" className="block text-sm font-semibold">
           <MapPin className="mr-1 inline size-4 text-muted-foreground" aria-hidden="true" />
           Your location
         </label>
@@ -425,10 +426,10 @@ function Index() {
         />
       </div>
 
-      <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
+      <div className="mx-auto mt-4 grid max-w-[720px] gap-6">
         <section
           aria-label="Upload waste photos"
-          className="rounded-2xl border border-border bg-card p-4 shadow-lift sm:p-6 lg:sticky lg:top-24"
+          className="rounded-2xl border border-border bg-card p-5 shadow-lift sm:p-8"
         >
           <input
             ref={inputRef}
@@ -452,16 +453,23 @@ function Index() {
               onDragLeave={() => setDragging(false)}
               onDrop={onDrop}
               className={cn(
-                "upload-box mt-4 flex flex-col items-center rounded-xl border-2 border-dashed px-6 py-12 text-center",
+                "upload-box mt-4 flex min-h-[280px] flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-12 text-center lg:min-h-[300px]",
                 dragging ? "upload-box-dragging border-primary" : "border-input bg-surface",
               )}
             >
-              <span className="flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                <ImageUp className="size-6" aria-hidden="true" />
+              <span className="flex size-20 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                <ImageUp className="upload-icon-float size-9" aria-hidden="true" />
               </span>
-              <p className="mt-4 font-display text-xl font-bold">Drag photos here</p>
+              <p className="mt-5 font-display text-2xl font-bold">Upload a photo</p>
+              <p className="mt-2 text-base text-muted-foreground">
+                Drag and drop, or tap to choose (up to {MAX_PHOTOS} photos)
+              </p>
               <p className="mt-1 text-sm text-muted-foreground">JPG, PNG or WEBP, up to 10 MB</p>
-              <Button asChild variant="outline" className="motion-button mt-5">
+              <Button
+                asChild
+                size="lg"
+                className="motion-button mt-6 h-12 px-8 text-base shadow-lift"
+              >
                 <label htmlFor="waste-photo">Choose photos</label>
               </Button>
             </div>
@@ -663,7 +671,7 @@ function Index() {
         </section>
       </div>
 
-      <section className="mt-10 rounded-2xl border border-border bg-card p-6 sm:p-8">
+      <section className="mx-auto mt-12 max-w-[1100px] rounded-2xl border border-border bg-card p-6 sm:p-8">
         <h2 className="text-2xl font-bold">About FohorToMe</h2>
         <div className="mt-4 grid gap-4 text-sm leading-relaxed sm:grid-cols-3">
           <p>
@@ -680,6 +688,8 @@ function Index() {
           </p>
         </div>
       </section>
+
+      <HowItWorks />
     </div>
   );
 }
@@ -700,8 +710,8 @@ function HowItWorks() {
     },
   ];
   return (
-    <section className="mt-8" aria-labelledby="how-it-works-title">
-      <h2 id="how-it-works-title" className="text-2xl font-bold">
+    <section className="mx-auto mt-12 max-w-[1100px]" aria-labelledby="how-it-works-title">
+      <h2 id="how-it-works-title" className="text-center text-2xl font-bold">
         How it works
       </h2>
       <ol className="mt-4 grid gap-3 sm:grid-cols-3">
