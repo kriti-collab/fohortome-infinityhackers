@@ -1,7 +1,10 @@
 import { Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 import { BookOpen, Camera, Leaf, MapPin, Trophy } from "lucide-react";
 import { useProgress } from "@/lib/progress/store";
 import { totalPoints } from "@/lib/progress/rules";
+import { AnimatedNumber } from "@/components/animated-number";
+import { LeafBurst } from "@/components/leaf-burst";
 
 const NAV = [
   { to: "/", label: "Home", icon: Camera },
@@ -25,15 +28,31 @@ export function Logo({ className = "size-9" }: { className?: string }) {
 
 function PointsChip() {
   const progress = useProgress();
+  const points = progress ? totalPoints(progress) : 0;
+  const previous = useRef<number | null>(null);
+  const [burst, setBurst] = useState(0);
+
+  useEffect(() => {
+    if (!progress) {
+      previous.current = null;
+      return;
+    }
+    if (previous.current !== null && points > previous.current) setBurst(points);
+    previous.current = points;
+  }, [points, progress]);
+
   return (
     <Link
       to="/challenges"
-      className="inline-flex h-9 min-w-20 items-center justify-center gap-1.5 rounded-full bg-marigold-soft px-3 text-sm font-semibold text-marigold-foreground"
+      className="motion-button relative inline-flex h-9 min-w-20 items-center justify-center gap-1.5 overflow-visible rounded-full bg-marigold-soft px-3 text-sm font-semibold text-marigold-foreground"
       aria-label="Your points"
     >
       <Trophy className="size-4" aria-hidden="true" />
-      <span data-testid="header-points">{progress ? totalPoints(progress) : "–"}</span>
+      <span data-testid="header-points">
+        {progress ? <AnimatedNumber value={points} /> : "–"}
+      </span>
       <span className="font-normal">pts</span>
+      {burst > 0 && <LeafBurst key={burst} />}
     </Link>
   );
 }
@@ -53,8 +72,8 @@ export function SiteHeader() {
                 key={item.to}
                 to={item.to}
                 activeOptions={{ exact: item.to === "/" }}
-                className="rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                activeProps={{ className: "bg-secondary text-foreground" }}
+                className="nav-link rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                activeProps={{ className: "nav-link-active bg-secondary text-foreground" }}
               >
                 {item.label}
               </Link>
@@ -75,8 +94,8 @@ export function SiteHeader() {
             key={item.to}
             to={item.to}
             activeOptions={{ exact: item.to === "/" }}
-            className="flex flex-col items-center gap-1 py-2.5 text-xs font-medium text-muted-foreground"
-            activeProps={{ className: "text-primary" }}
+            className="nav-link flex flex-col items-center gap-1 py-2.5 text-xs font-medium text-muted-foreground"
+            activeProps={{ className: "nav-link-active text-primary" }}
           >
             <item.icon className="size-5" aria-hidden="true" />
             {item.label}
@@ -89,7 +108,7 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border">
+    <footer className="relative z-10 border-t border-border">
       <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>
           <span className="font-semibold text-foreground">FohorToMe</span> — Small Things Make Big

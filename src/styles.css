@@ -83,92 +83,50 @@
   --shadow-lift: 0 1px 0 0 color-mix(in oklab, var(--foreground) 8%, transparent), 0 18px 40px -24px color-mix(in oklab, var(--primary) 45%, transparent);
 }
 
-:root {
-  --radius: 0.9rem;
-  --background: oklch(0.972 0.014 98);
-  --foreground: oklch(0.23 0.035 165);
-  --surface: oklch(0.945 0.022 100);
-  --card: oklch(0.995 0.005 100);
-  --card-foreground: oklch(0.23 0.035 165);
-  --popover: oklch(0.995 0.005 100);
-  --popover-foreground: oklch(0.23 0.035 165);
-  --primary: oklch(0.4 0.095 158);
-  --primary-foreground: oklch(0.985 0.012 100);
-  --secondary: oklch(0.93 0.03 130);
-  --secondary-foreground: oklch(0.28 0.06 160);
-  --muted: oklch(0.94 0.018 100);
-  --muted-foreground: oklch(0.45 0.03 160);
-  --accent: oklch(0.93 0.03 130);
-  --accent-foreground: oklch(0.28 0.06 160);
-  --destructive: oklch(0.52 0.19 28);
-  --destructive-foreground: oklch(0.985 0.012 100);
-  --border: oklch(0.88 0.025 110);
-  --input: oklch(0.84 0.03 115);
-  --ring: oklch(0.55 0.11 158);
-  --leaf: oklch(0.4 0.095 158);
-  --leaf-soft: oklch(0.92 0.05 150);
-  --marigold: oklch(0.8 0.16 75);
-  --marigold-soft: oklch(0.94 0.07 88);
-  --marigold-foreground: oklch(0.33 0.08 65);
-  --clay: oklch(0.5 0.15 35);
-  --clay-soft: oklch(0.94 0.035 45);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
-}
-
+:root,
 .dark {
   color-scheme: dark;
-  --surface: oklch(0.25 0.04 165);
-  --leaf: oklch(0.75 0.13 155);
-  --leaf-soft: oklch(0.32 0.06 158);
-  --marigold: oklch(0.8 0.16 75);
-  --marigold-soft: oklch(0.36 0.07 75);
-  --marigold-foreground: oklch(0.93 0.08 88);
-  --clay: oklch(0.72 0.14 35);
-  --clay-soft: oklch(0.33 0.07 35);
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
+  --radius: 0.9rem;
+  --background: oklch(0.19 0.035 155);
+  --foreground: oklch(0.94 0.025 95);
+  --surface: oklch(0.235 0.04 155);
+  --card: oklch(0.255 0.045 155);
+  --card-foreground: oklch(0.94 0.025 95);
+  --popover: oklch(0.255 0.045 155);
+  --popover-foreground: oklch(0.94 0.025 95);
+  --primary: oklch(0.79 0.12 155);
+  --primary-foreground: oklch(0.2 0.04 155);
+  --secondary: oklch(0.32 0.055 155);
+  --secondary-foreground: oklch(0.94 0.025 95);
+  --muted: oklch(0.29 0.04 155);
+  --muted-foreground: oklch(0.76 0.035 120);
+  --accent: oklch(0.34 0.06 155);
+  --accent-foreground: oklch(0.94 0.025 95);
+  --destructive: oklch(0.65 0.18 25);
+  --destructive-foreground: oklch(0.985 0.012 100);
+  --border: oklch(0.42 0.05 155);
+  --input: oklch(0.48 0.055 155);
+  --ring: oklch(0.8 0.13 155);
+  --leaf: oklch(0.82 0.13 155);
+  --leaf-soft: oklch(0.29 0.06 155);
+  --marigold: oklch(0.82 0.15 80);
+  --marigold-soft: oklch(0.35 0.075 75);
+  --marigold-foreground: oklch(0.94 0.09 90);
+  --clay: oklch(0.78 0.13 35);
+  --clay-soft: oklch(0.32 0.07 35);
+  --chart-1: oklch(0.79 0.12 155);
+  --chart-2: oklch(0.82 0.15 80);
+  --chart-3: oklch(0.7 0.09 175);
+  --chart-4: oklch(0.75 0.1 115);
+  --chart-5: oklch(0.68 0.12 45);
+  --sidebar: oklch(0.235 0.04 155);
+  --sidebar-foreground: oklch(0.94 0.025 95);
+  --sidebar-primary: oklch(0.79 0.12 155);
+  --sidebar-primary-foreground: oklch(0.2 0.04 155);
+  --sidebar-accent: oklch(0.32 0.055 155);
+  --sidebar-accent-foreground: oklch(0.94 0.025 95);
+  --sidebar-border: oklch(0.42 0.05 155);
+  --sidebar-ring: oklch(0.8 0.13 155);
 }
 
 @layer base {
@@ -209,5 +167,346 @@
   .reveal-shown {
     opacity: 1;
     transform: none;
+  }
+}
+
+
+/* Shared motion: small, compositor-friendly effects with a reduced-motion off switch. */
+.motion-card {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .motion-card:hover {
+    transform: translateY(-4px) rotate(0.2deg);
+    border-color: color-mix(in oklab, var(--primary) 45%, var(--border));
+    box-shadow: var(--shadow-lift);
+  }
+
+  .motion-button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px -16px color-mix(in oklab, var(--primary) 75%, transparent);
+  }
+}
+
+.motion-button {
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease;
+}
+
+.motion-button:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.nav-link {
+  position: relative;
+}
+
+.nav-link::after {
+  content: "";
+  position: absolute;
+  inset-inline: 22%;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--primary);
+  opacity: 0;
+  transform: scaleX(0.3);
+  transition:
+    transform 180ms ease,
+    opacity 180ms ease;
+}
+
+.nav-link-active::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.page-enter {
+  animation: page-enter 320ms ease-out both;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.reveal-stagger > * {
+  --stagger-index: 0;
+}
+
+.reveal-stagger > :nth-child(2) { --stagger-index: 1; }
+.reveal-stagger > :nth-child(3) { --stagger-index: 2; }
+.reveal-stagger > :nth-child(4) { --stagger-index: 3; }
+.reveal-stagger > :nth-child(5) { --stagger-index: 4; }
+.reveal-stagger > :nth-child(6) { --stagger-index: 5; }
+.reveal-stagger > :nth-child(7) { --stagger-index: 6; }
+.reveal-stagger > :nth-child(8) { --stagger-index: 7; }
+.reveal-stagger > :nth-child(9) { --stagger-index: 8; }
+.reveal-stagger > :nth-child(10) { --stagger-index: 9; }
+.reveal-stagger > :nth-child(11) { --stagger-index: 10; }
+.reveal-stagger > :nth-child(12) { --stagger-index: 11; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-stagger {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .reveal-stagger > * {
+    opacity: 0;
+    transform: translateY(14px);
+    transition:
+      opacity 500ms ease-out,
+      transform 500ms ease-out;
+    transition-delay: calc(var(--stagger-index) * 65ms);
+  }
+
+  .reveal-stagger.reveal-shown > * {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.result-enter {
+  animation: result-enter 420ms ease-out both;
+}
+
+@keyframes result-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.upload-box {
+  position: relative;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+.upload-box::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--primary);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  animation: upload-pulse 3.4s ease-out infinite;
+}
+
+.upload-box-dragging {
+  border-color: var(--primary);
+  background: var(--leaf-soft);
+  transform: scale(1.01);
+}
+
+.upload-box-dragging::after {
+  opacity: 0.65;
+  animation: none;
+}
+
+@keyframes upload-pulse {
+  0%, 55% {
+    opacity: 0;
+    transform: scale(0.995);
+  }
+  72% {
+    opacity: 0.25;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.025);
+  }
+}
+
+.leaf-loader-icon {
+  animation: leaf-loader 1.5s ease-in-out infinite;
+}
+
+@keyframes leaf-loader {
+  0%, 100% { transform: rotate(-18deg) translateY(0); opacity: 0.65; }
+  50% { transform: rotate(18deg) translateY(-4px); opacity: 1; }
+}
+
+.shimmer {
+  position: relative;
+  overflow: hidden;
+  background: var(--muted);
+}
+
+.shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--foreground) 12%, transparent),
+    transparent
+  );
+  transform: translateX(-100%);
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  to { transform: translateX(100%); }
+}
+
+.fact-icon {
+  animation: fact-breathe 4.5s ease-in-out infinite;
+}
+
+@keyframes fact-breathe {
+  0%, 100% { transform: rotate(-5deg) scale(1); opacity: 0.8; }
+  50% { transform: rotate(5deg) scale(1.06); opacity: 1; }
+}
+
+.badge-pop {
+  animation: badge-pop 360ms ease-out both;
+}
+
+@keyframes badge-pop {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.leaf-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.leaf-burst-particle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 13px;
+  height: 13px;
+  color: var(--leaf);
+  opacity: 0;
+  animation: leaf-burst 800ms ease-out forwards;
+}
+
+@keyframes leaf-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
+  20% { opacity: 1; }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--burst-x)), calc(-50% + var(--burst-y)))
+      rotate(var(--burst-rotate)) scale(1);
+  }
+}
+
+.ambient-background {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ambient-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 15% 12%, color-mix(in oklab, var(--primary) 12%, transparent), transparent 38%),
+    radial-gradient(circle at 88% 70%, color-mix(in oklab, var(--marigold) 7%, transparent), transparent 34%);
+  opacity: 0.75;
+}
+
+.ambient-leaf {
+  position: absolute;
+  top: -12%;
+  left: var(--leaf-left);
+  color: var(--leaf);
+  opacity: 0;
+  animation: leaf-fall var(--leaf-duration) linear var(--leaf-delay) infinite;
+}
+
+.ambient-leaf svg {
+  display: block;
+  width: var(--leaf-size);
+  height: var(--leaf-size);
+}
+
+.ambient-leaf-sway {
+  display: block;
+  animation: leaf-sway var(--leaf-sway) ease-in-out infinite alternate;
+}
+
+.ambient-paused .ambient-leaf,
+.ambient-paused .ambient-leaf-sway {
+  animation-play-state: paused;
+}
+
+@keyframes leaf-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+  }
+  12% { opacity: var(--leaf-opacity); }
+  88% { opacity: var(--leaf-opacity); }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--leaf-drift), 118vh, 0) rotate(170deg);
+  }
+}
+
+@keyframes leaf-sway {
+  from { transform: translateX(-9px) rotate(-14deg); }
+  to { transform: translateX(9px) rotate(14deg); }
+}
+
+@media (max-width: 640px) {
+  .ambient-leaf-wide { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-leaf { display: none; }
+  .reveal,
+  .reveal-stagger > * {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .page-enter,
+  .result-enter,
+  .badge-pop,
+  .fact-icon,
+  .leaf-loader-icon,
+  .upload-box::after,
+  .shimmer::after,
+  .leaf-burst-particle {
+    animation: none !important;
+  }
+  .motion-card,
+  .motion-button,
+  .nav-link::after {
+    transition: none !important;
   }
 }
