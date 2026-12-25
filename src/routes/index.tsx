@@ -1,4 +1,3 @@
-import { useMutation } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type DragEvent } from "react";
@@ -17,6 +16,7 @@ import {
   Sparkles,
   Trash2,
   UserRound,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -49,6 +49,7 @@ import {
 } from "@/lib/progress/config";
 import type { DisposalOutcome, ImageAward } from "@/lib/progress/rules";
 import { hasDisposal, logDisposal, recordImageAdvice, useProgress } from "@/lib/progress/store";
+import { categoriesForPhotos, effectiveCategory } from "@/lib/waste/photo-results";
 import { cn } from "@/lib/utils";
 import { identifyWaste } from "@/lib/waste/identify.functions";
 import type { IdentifyErrorCode, WasteAnalysis } from "@/lib/waste/schema";
@@ -75,13 +76,27 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
+const MAX_PHOTOS = 5;
+
 type ErrorKind = IdentifyErrorCode | "network";
 
-type Phase =
-  | { kind: "idle" }
-  | { kind: "loading" }
-  | { kind: "result"; result: WasteAnalysis }
-  | { kind: "error"; error: ErrorKind };
+type ItemState =
+  | { status: "pending" }
+  | { status: "loading" }
+  | {
+      status: "result";
+      result: WasteAnalysis;
+      fingerprint: string;
+      manual: SelectableCategory | null;
+      pickerOpen: boolean;
+    }
+  | { status: "error"; error: ErrorKind };
+
+interface PhotoItem {
+  id: string;
+  file: File;
+  previewUrl: string;
+}
 
 class InvalidImageError extends Error {}
 
@@ -125,18 +140,13 @@ function Index() {
   const [funFact, setFunFact] = useState<ClimateFact | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef(0);
-  const awardedFor = useRef<string | null>(null);
+  const awardedFor = useRef<Set<string>>(new Set());
 
-  const [file, setFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<PhotoItem[]>([]);
+  const [items, setItems] = useState<Record<string, ItemState>>({});
   const [fileError, setFileError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
-  const [fingerprint, setFingerprint] = useState<string | null>(null);
-  const [manual, setManual] = useState<SelectableCategory | null>(null);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [award, setAward] = useState<ImageAward | null>(null);
-  const [disposeOutcome, setDisposeOutcome] = useState<DisposalOutcome | null>(null);
+  const [awards, setAwards] = useState<string[]>([]);
 
   useEffect(() => {
     if (CLIMATE_FACTS.length === 0) return;
@@ -144,114 +154,168 @@ function Index() {
     setFunFact(CLIMATE_FACTS[dayNumber % CLIMATE_FACTS.length] ?? null);
   }, []);
 
-  useEffect(() => {
-    if (!file) {
-      setPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+  useEffect(
+    () => () => {
+      for (const photo of photos) URL.revokeObjectURL(photo.previewUrl);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
 
-  const resetOutcome = () => {
+  const identifying = Object.values(items).some((item) => item.status === "loading");
+  const anyStarted = Object.values(items).some((item) => item.status !== "pending");
+
+  const clearResults = () => {
     requestRef.current += 1;
-    awardedFor.current = null;
-    setPhase({ kind: "idle" });
-    setFingerprint(null);
-    setManual(null);
-    setPickerOpen(false);
-    setAward(null);
-    setDisposeOutcome(null);
+    awardedFor.current = new Set();
+    setItems(Object.fromEntries(photos.map((photo) => [photo.id, { status: "pending" }])));
+    setAwards([]);
   };
 
-  const chooseFile = (next: File | undefined) => {
-    if (!next) return;
-    const problem = validateImageFile(next);
-    resetOutcome();
-    if (problem) {
-      setFile(null);
-      setFileError(problem);
-      return;
+  const addFiles = (list: FileList | null) => {
+    if (!list || list.length === 0) return;
+    const problems: string[] = [];
+    const accepted: PhotoItem[] = [];
+    for (const file of Array.from(list)) {
+      if (photos.length + accepted.length >= MAX_PHOTOS) {
+        problems.push(`Up to ${MAX_PHOTOS} photos at a time.`);
+        break;
+      }
+      const problem = validateImageFile(file);
+      if (problem) {
+        problems.push(`${file.name}: ${problem}`);
+        continue;
+      }
+      accepted.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+      });
     }
-    setFileError(null);
-    setFile(next);
+    setFileError(problems.length > 0 ? problems.join(" ") : null);
+    if (accepted.length === 0) return;
+    setPhotos((prev) => [...prev, ...accepted]);
+    setItems((prev) => ({
+      ...prev,
+      ...Object.fromEntries(accepted.map((photo) => [photo.id, { status: "pending" }])),
+    }));
   };
 
-  const removeFile = () => {
-    resetOutcome();
-    setFile(null);
+  const removePhoto = (id: string) => {
+    const photo = photos.find((entry) => entry.id === id);
+    if (photo) URL.revokeObjectURL(photo.previewUrl);
+    setPhotos((prev) => prev.filter((entry) => entry.id !== id));
+    setItems((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    setFileError(null);
+  };
+
+  const removeAllPhotos = () => {
+    for (const photo of photos) URL.revokeObjectURL(photo.previewUrl);
+    requestRef.current += 1;
+    awardedFor.current = new Set();
+    setPhotos([]);
+    setItems({});
+    setAwards([]);
     setFileError(null);
     if (inputRef.current) inputRef.current.value = "";
   };
 
-  const mutation = useMutation({
-    mutationFn: async ({ image }: { image: File; request: number }) => {
-      let dataUrl: string;
-      try {
-        dataUrl = await resizeToDataUrl(image);
-      } catch {
-        throw new InvalidImageError();
-      }
-      const fp = await fingerprintFile(image);
-      const response = await identify({ data: { image: dataUrl } });
-      return { response, fp };
-    },
-    onSuccess: ({ response, fp }, { request }) => {
-      if (request !== requestRef.current) return;
-      if (response.ok) {
-        setFingerprint(fp);
-        setPhase({ kind: "result", result: response.result });
-        setPickerOpen(response.result.status !== "ok");
-      } else {
-        setPhase({ kind: "error", error: response.error });
-        setPickerOpen(response.error !== "invalid_image");
-      }
-    },
-    onError: (error, { request }) => {
-      if (request !== requestRef.current) return;
-      const invalid = error instanceof InvalidImageError;
-      setPhase({ kind: "error", error: invalid ? "invalid_image" : "network" });
-      setPickerOpen(!invalid);
-    },
-  });
-
-  const onIdentify = () => {
-    if (!file || phase.kind === "loading") return;
-    const problem = validateImageFile(file);
-    if (problem) {
-      setFileError(problem);
-      return;
-    }
-    resetOutcome();
-    const request = requestRef.current;
-    setPhase({ kind: "loading" });
-    mutation.mutate({ image: file, request });
+  const setManualCategory = (id: string, category: SelectableCategory) => {
+    setItems((prev) => {
+      const item = prev[id];
+      if (!item || item.status !== "result") return prev;
+      return { ...prev, [id]: { ...item, manual: category, pickerOpen: false } };
+    });
   };
 
-  const result = phase.kind === "result" ? phase.result : null;
-  const aiCategory =
-    result?.status === "ok" && isSelectableCategory(result.category) ? result.category : null;
-  const category = manual ?? aiCategory;
+  const setPickerOpen = (id: string, open: boolean) => {
+    setItems((prev) => {
+      const item = prev[id];
+      if (!item || item.status !== "result") return prev;
+      return { ...prev, [id]: { ...item, pickerOpen: open } };
+    });
+  };
+
+  // One photo at a time; a failed photo never blocks the rest of the batch.
+  const onIdentify = async () => {
+    if (identifying || photos.length === 0) return;
+    const request = requestRef.current + 1;
+    requestRef.current = request;
+    setFileError(null);
+    setAwards([]);
+    for (const photo of photos) {
+      if (request !== requestRef.current) return;
+      const current = items[photo.id];
+      if (current && current.status !== "pending") continue;
+
+      setItems((prev) => ({ ...prev, [photo.id]: { status: "loading" } }));
+      try {
+        let dataUrl: string;
+        try {
+          dataUrl = await resizeToDataUrl(photo.file);
+        } catch {
+          throw new InvalidImageError();
+        }
+        const fp = await fingerprintFile(photo.file);
+        const response = await identify({ data: { image: dataUrl } });
+        if (request !== requestRef.current) return;
+        if (response.ok) {
+          setItems((prev) => ({
+            ...prev,
+            [photo.id]: {
+              status: "result",
+              result: response.result,
+              fingerprint: fp,
+              manual: null,
+              pickerOpen: response.result.status !== "ok",
+            },
+          }));
+        } else {
+          setItems((prev) => ({
+            ...prev,
+            [photo.id]: { status: "error", error: response.error },
+          }));
+        }
+      } catch (error) {
+        if (request !== requestRef.current) return;
+        const invalid = error instanceof InvalidImageError;
+        setItems((prev) => ({
+          ...prev,
+          [photo.id]: { status: "error", error: invalid ? "invalid_image" : "network" },
+        }));
+      }
+    }
+  };
 
   // Points: only when advice is shown for a photo the AI actually analysed, once per photo.
   useEffect(() => {
-    if (!category || !fingerprint || phase.kind !== "result") return;
-    if (awardedFor.current === fingerprint) return;
-    awardedFor.current = fingerprint;
-    setAward(recordImageAdvice(fingerprint, CATEGORY_LABELS[category]));
-  }, [category, fingerprint, phase.kind]);
+    for (const [id, item] of Object.entries(items)) {
+      if (item.status !== "result") continue;
+      if (awardedFor.current.has(item.fingerprint)) continue;
+      const category = effectiveCategory(item);
+      if (!category) continue;
+      awardedFor.current.add(item.fingerprint);
+      const note = AWARD_TEXT[recordImageAdvice(item.fingerprint, CATEGORY_LABELS[category])];
+      setAwards((prev) => (prev.includes(note) ? prev : [...prev, note]));
+      void id;
+    }
+  }, [items]);
 
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setDragging(false);
-    chooseFile(event.dataTransfer.files[0]);
+    addFiles(event.dataTransfer.files);
   };
 
-  const selectManual = (next: SelectableCategory) => {
-    setManual(next);
-    setPickerOpen(false);
-  };
+  const shownCategories = categoriesForPhotos(
+    Object.values(items).filter((item): item is Extract<ItemState, { status: "result" }> => {
+      return item.status === "result";
+    }),
+  );
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
@@ -276,7 +340,12 @@ function Index() {
           className="reveal mt-6 rounded-2xl border border-border bg-leaf-soft p-6 sm:p-8"
           aria-label="Earth fact of the day"
         >
-          <p className="text-lg font-bold">🌍 Earth Fact of the Day</p>
+          <p className="text-lg font-bold">
+            <span className="fact-icon mr-1 inline-block" aria-hidden="true">
+              🌍
+            </span>{" "}
+            Earth Fact of the Day
+          </p>
           <p className="mt-3 font-display text-xl font-semibold leading-snug sm:text-2xl">
             {funFact.text}
           </p>
@@ -312,7 +381,7 @@ function Index() {
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
         <section
-          aria-label="Upload a waste photo"
+          aria-label="Upload waste photos"
           className="rounded-2xl border border-border bg-card p-4 shadow-lift sm:p-6 lg:sticky lg:top-24"
         >
           <label htmlFor="location-input" className="text-sm font-semibold">
@@ -333,26 +402,35 @@ function Index() {
             id="waste-photo"
             type="file"
             accept="image/jpeg,image/png,image/webp"
+            multiple
             className="sr-only"
-            onChange={(event) => chooseFile(event.target.files?.[0])}
+            onChange={(event) => {
+              addFiles(event.target.files);
+              if (inputRef.current) inputRef.current.value = "";
+            }}
           />
 
-          {file && previewUrl ? (
-            <div>
-              <div className="overflow-hidden rounded-xl border border-border bg-muted">
-                <img
-                  src={previewUrl}
-                  alt="Your selected waste photo"
-                  className="mx-auto max-h-96 w-full object-contain"
-                />
-              </div>
-              <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-                <p className="min-w-0 truncate text-sm text-muted-foreground">{file.name}</p>
-                <Button type="button" variant="outline" size="sm" onClick={removeFile}>
-                  <Trash2 aria-hidden="true" />
-                  Remove photo
-                </Button>
-              </div>
+          {photos.length === 0 ? (
+            <div
+              onDragOver={(event) => {
+                event.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={onDrop}
+              className={cn(
+                "upload-box mt-4 flex flex-col items-center rounded-xl border-2 border-dashed px-6 py-12 text-center",
+                dragging ? "upload-box-dragging border-primary" : "border-input bg-surface",
+              )}
+            >
+              <span className="flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                <ImageUp className="size-6" aria-hidden="true" />
+              </span>
+              <p className="mt-4 font-display text-xl font-bold">Drag photos here</p>
+              <p className="mt-1 text-sm text-muted-foreground">JPG, PNG or WEBP, up to 10 MB</p>
+              <Button asChild variant="outline" className="motion-button mt-5">
+                <label htmlFor="waste-photo">Choose photos</label>
+              </Button>
             </div>
           ) : (
             <div
@@ -362,24 +440,60 @@ function Index() {
               }}
               onDragLeave={() => setDragging(false)}
               onDrop={onDrop}
-              className={cn(
-                "mt-4 flex flex-col items-center rounded-xl border-2 border-dashed px-6 py-12 text-center transition-colors",
-                dragging ? "border-primary bg-leaf-soft" : "border-input bg-surface",
-              )}
+              className="mt-4"
             >
-              <span className="flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                <ImageUp className="size-6" aria-hidden="true" />
-              </span>
-              <p className="mt-4 font-display text-xl font-bold">Drag a photo here</p>
-              <p className="mt-1 text-sm text-muted-foreground">JPG, PNG or WEBP, up to 10 MB</p>
-              <Button asChild variant="outline" className="mt-5">
-                <label htmlFor="waste-photo">Choose a photo</label>
-              </Button>
+              <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4" aria-label="Selected photos">
+                {photos.map((photo, index) => (
+                  <li
+                    key={photo.id}
+                    className="result-enter relative overflow-hidden rounded-lg border border-border bg-muted"
+                  >
+                    <img
+                      src={photo.previewUrl}
+                      alt={`Waste photo ${index + 1}`}
+                      className="aspect-square w-full object-cover"
+                    />
+                    {items[photo.id]?.status === "loading" && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-background/70">
+                        <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(photo.id)}
+                      aria-label={`Remove photo ${index + 1}`}
+                      className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-background/90 text-foreground shadow hover:bg-clay-soft hover:text-clay"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+                {photos.length < MAX_PHOTOS && (
+                  <li>
+                    <label
+                      htmlFor="waste-photo"
+                      className="flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-input bg-surface text-xs font-medium text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+                    >
+                      <ImageUp className="size-5" aria-hidden="true" />
+                      Add photo
+                    </label>
+                  </li>
+                )}
+              </ul>
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <p className="min-w-0 text-sm text-muted-foreground">
+                  {photos.length} of {MAX_PHOTOS} photos
+                </p>
+                <Button type="button" variant="outline" size="sm" onClick={removeAllPhotos}>
+                  <Trash2 aria-hidden="true" />
+                  Remove all
+                </Button>
+              </div>
             </div>
           )}
 
           <p className="mt-3 text-center text-sm text-muted-foreground">
-            Works best with one item, in good light
+            Up to {MAX_PHOTOS} photos at a time — one item per photo, in good light
           </p>
 
           {fileError && (
@@ -395,16 +509,20 @@ function Index() {
           <Button
             type="button"
             size="lg"
-            className="mt-4 h-12 w-full text-base"
-            disabled={!file || phase.kind === "loading"}
+            className="motion-button mt-4 h-12 w-full text-base"
+            disabled={photos.length === 0 || identifying}
             onClick={onIdentify}
           >
-            {phase.kind === "loading" ? (
+            {identifying ? (
               <Loader2 className="animate-spin" aria-hidden="true" />
             ) : (
               <ScanSearch aria-hidden="true" />
             )}
-            {phase.kind === "loading" ? "Identifying…" : "Identify"}
+            {identifying
+              ? "Identifying…"
+              : anyStarted
+                ? "Identify remaining"
+                : `Identify ${photos.length > 1 ? `all ${photos.length} photos` : "photo"}`}
           </Button>
 
           <p className="mt-4 flex items-start gap-2 text-sm text-muted-foreground">
@@ -412,115 +530,107 @@ function Index() {
             Don't upload photos of people or private documents.
           </p>
           <p className="mt-1 pl-6 text-xs text-muted-foreground">
-            Your photo is only sent for identification when you press Identify.
+            Your photos are only sent for identification when you press Identify.
           </p>
         </section>
 
         <section aria-label="Result" aria-live="polite" className="min-w-0 space-y-6">
-          {phase.kind === "idle" && !manual && <HowItWorks />}
+          {photos.length === 0 && <HowItWorks />}
 
-          {phase.kind === "loading" && (
+          {identifying && (
             <div
               role="status"
               className="flex items-center gap-4 rounded-2xl border border-border bg-card p-6"
             >
               <Loader2 className="size-6 animate-spin text-primary" aria-hidden="true" />
               <div>
-                <p className="font-semibold">Looking at your photo…</p>
-                <p className="text-sm text-muted-foreground">This usually takes a few seconds.</p>
+                <p className="font-semibold">Looking at your photos…</p>
+                <p className="text-sm text-muted-foreground">
+                  One photo at a time — this usually takes a few seconds each.
+                </p>
               </div>
             </div>
           )}
 
-          {phase.kind === "error" && (
-            <div role="alert" className="rounded-2xl border border-clay/40 bg-clay-soft p-5">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-clay">
-                <CircleAlert className="size-5 shrink-0" aria-hidden="true" />
-                {ERROR_TEXT[phase.error].title}
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed">{ERROR_TEXT[phase.error].body}</p>
-              {phase.error !== "invalid_image" && (
-                <p className="mt-2 text-sm leading-relaxed">
-                  You can try again, or choose a category yourself to see disposal guidance.
-                </p>
-              )}
-            </div>
-          )}
+          {photos.map((photo, index) => {
+            const item = items[photo.id];
+            if (!item || item.status === "pending" || item.status === "loading") return null;
+            if (item.status === "error") {
+              return (
+                <div
+                  key={photo.id}
+                  role="alert"
+                  className="result-enter rounded-2xl border border-clay/40 bg-clay-soft p-5"
+                >
+                  <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
+                    <img
+                      src={photo.previewUrl}
+                      alt={`Waste photo ${index + 1}`}
+                      className="size-14 rounded-lg border border-border object-cover"
+                    />
+                    <div>
+                      <h2 className="flex items-center gap-2 text-lg font-bold text-clay">
+                        <CircleAlert className="size-5 shrink-0" aria-hidden="true" />
+                        {ERROR_TEXT[item.error].title}
+                      </h2>
+                      <p className="mt-2 text-sm leading-relaxed">{ERROR_TEXT[item.error].body}</p>
+                      {item.error !== "invalid_image" && (
+                        <p className="mt-2 text-sm leading-relaxed">
+                          You can try again, or choose a category yourself to see disposal guidance.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+            return (
+              <PhotoResultCard
+                key={photo.id}
+                photo={photo}
+                index={index}
+                item={item}
+                onManual={(category) => setManualCategory(photo.id, category)}
+                onPickerOpen={(open) => setPickerOpen(photo.id, open)}
+              />
+            );
+          })}
 
-          {result && <ResultCard result={result} manual={manual} previewUrl={previewUrl} />}
-
-          {(phase.kind === "result" ||
-            (phase.kind === "error" && phase.error !== "invalid_image")) && (
-            <div className="rounded-2xl border border-border bg-card p-5">
-              {pickerOpen ? (
-                <CategoryPicker
-                  value={category}
-                  onChange={selectManual}
-                  label={
-                    category
-                      ? "Choose the correct category"
-                      : "Choose a category to see disposal guidance"
-                  }
-                />
-              ) : (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-muted-foreground">
-                    Guidance below is for{" "}
-                    <span className="font-semibold text-foreground">
-                      {category ? CATEGORY_LABELS[category] : "no category yet"}
-                    </span>
-                    {manual ? " (Selected by you)." : "."}
-                  </p>
-                  <Button type="button" variant="outline" onClick={() => setPickerOpen(true)}>
-                    Wrong result? Change category
-                  </Button>
+          {shownCategories.length > 0 && (
+            <div className="rounded-2xl border border-border bg-card p-5 sm:p-7">
+              {awards.length > 0 && (
+                <div className="mb-5 space-y-1" data-testid="award-note">
+                  {awards.map((note) => (
+                    <p
+                      key={note}
+                      className="rounded-lg bg-marigold-soft px-3 py-2 text-sm font-medium text-marigold-foreground"
+                    >
+                      {note}
+                    </p>
+                  ))}
                 </div>
               )}
-              {manual && aiCategory && manual !== aiCategory && (
-                <button
-                  type="button"
-                  className="mt-3 text-sm font-medium text-primary underline underline-offset-4"
-                  onClick={() => {
-                    setManual(null);
-                    setPickerOpen(false);
-                  }}
-                >
-                  Go back to the AI result ({CATEGORY_LABELS[aiCategory]})
-                </button>
-              )}
-            </div>
-          )}
-
-          {category && phase.kind === "result" && <MatchingOrganisations category={category} />}
-
-          {category && phase.kind !== "loading" && phase.kind !== "idle" && (
-            <div className="rounded-2xl border border-border bg-card p-5 sm:p-7">
-              {award && (
-                <p
-                  data-testid="award-note"
+              {shownCategories.map((category) => (
+                <div
+                  key={category}
                   className={cn(
-                    "mb-5 rounded-lg px-3 py-2 text-sm font-medium",
-                    award === "awarded"
-                      ? "bg-marigold-soft text-marigold-foreground"
-                      : "bg-muted text-muted-foreground",
+                    "space-y-3",
+                    shownCategories.length > 1 && "py-3 first:pt-0 last:pb-0",
                   )}
                 >
-                  {AWARD_TEXT[award]}
-                </p>
-              )}
-              <DisposalAdvice category={category} />
-              {fingerprint && (
-                <DisposeSection
-                  fingerprint={fingerprint}
-                  category={category}
-                  outcome={disposeOutcome}
-                  onOutcome={setDisposeOutcome}
-                />
-              )}
+                  {shownCategories.length > 1 && (
+                    <p className="text-sm font-bold uppercase tracking-wide text-leaf">
+                      {CATEGORY_LABELS[category]}
+                    </p>
+                  )}
+                  <DisposalAdvice category={category} />
+                  <MatchingOrganisations category={category} />
+                </div>
+              ))}
             </div>
           )}
 
-          {category && phase.kind === "result" && <TopPicks category={category} />}
+          {shownCategories.length > 0 && <TopPicks categories={shownCategories} />}
         </section>
       </div>
 
@@ -545,261 +655,26 @@ function Index() {
   );
 }
 
-function MatchingOrganisations({ category }: { category: SelectableCategory }) {
-  const [location] = useLocation();
-  const area = location.trim() ? resolveArea(location) : null;
-  const orgs = sortByArea(organisationsFor(category), area);
-
-  return (
-    <section>
-      <h3 className="text-base font-bold">
-        Organisations that may collect {CATEGORY_LABELS[category]}
-      </h3>
-      {area && (
-        <p className="mt-1 text-sm text-muted-foreground">
-          Organisations in or serving {area} are shown first.
-        </p>
-      )}
-      <div className="mt-3 space-y-3">
-        {orgs.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
-            {NO_LISTING_TEXT}
-          </p>
-        ) : (
-          orgs.map((org) => <OrgCard key={org.id} org={org} />)
-        )}
-      </div>
-    </section>
-  );
-}
-
-function TopPicks({ category }: { category: SelectableCategory }) {
-  const [location] = useLocation();
-  const area = location.trim() ? resolveArea(location) : null;
-  const pick = rankForCategory(category, area)[0];
-  if (!pick) {
-    return (
-      <section
-        className="rounded-2xl border border-border bg-card p-5 sm:p-7"
-        data-testid="top-picks"
-      >
-        <h3 className="text-xl font-bold">Top pick for you</h3>
-        <p className="mt-2 text-sm text-muted-foreground">No listing for your area yet</p>
-      </section>
-    );
-  }
-
-  return (
-    <section
-      className="rounded-2xl border border-border bg-card p-5 sm:p-7"
-      data-testid="top-picks"
-    >
-      <h3 className="text-xl font-bold">Top pick for you</h3>
-      <p className="mt-2 text-sm font-semibold">
-        Call ahead, and keep waste clean, dry and separated
-      </p>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Ranked from our directory: accepts {CATEGORY_LABELS[category].toLowerCase()}
-        {area ? `, serves ${area}` : ""}, pickup where offered, then contact details.
-      </p>
-      {location.trim() === "" && (
-        <p className="mt-2 rounded-lg bg-marigold-soft px-3 py-2 text-sm text-marigold-foreground">
-          Your location is empty, so these are ranked by waste type and contact options.
-        </p>
-      )}
-      {location.trim() !== "" && !area && (
-        <p className="mt-2 rounded-lg bg-marigold-soft px-3 py-2 text-sm text-marigold-foreground">
-          We don't recognise "{location.trim()}" yet, so these are ranked by waste type and contact
-          options. Try a neighbourhood such as Banasthali, Kupondole or Sanothimi.
-        </p>
-      )}
-      <ul className="mt-4 space-y-3">
-        <li className="rounded-xl border border-border bg-surface p-4" data-testid="top-pick-first">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-bold">{pick.org.name}</p>
-            <div className="flex flex-wrap gap-2">
-              {pick.org.contact && (
-                <Button asChild size="sm" variant="outline">
-                  <a href={`tel:${pick.org.contact.replace(/[^\d+]/g, "")}`}>
-                    <Phone aria-hidden="true" />
-                    Call
-                  </a>
-                </Button>
-              )}
-              <Button asChild size="sm" variant="outline">
-                <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                    `${pick.org.name}, ${pick.org.location}`,
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <Navigation aria-hidden="true" />
-                  Directions
-                </a>
-              </Button>
-              {pick.org.website && (
-                <Button asChild size="sm" variant="outline">
-                  <a href={pick.org.website} target="_blank" rel="noopener noreferrer">
-                    <Globe aria-hidden="true" />
-                    Website
-                  </a>
-                </Button>
-              )}
-            </div>
-          </div>
-          <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-            {pick.reasons.map((reason) => (
-              <li key={reason} className="flex items-center gap-1.5">
-                <CheckCircle2 className="size-3.5 shrink-0 text-leaf" aria-hidden="true" />
-                {reason}
-              </li>
-            ))}
-          </ul>
-        </li>
-      </ul>
-    </section>
-  );
-}
-
-const FALLBACK_DISPOSAL_METHODS = [
-  "Municipal / ward collection",
-  "Local scrapper (kabadi)",
-  "Reused at home",
-  "Other",
-];
-
-function DisposeSection({
-  fingerprint,
-  category,
-  outcome,
-  onOutcome,
+function PhotoResultCard({
+  photo,
+  index,
+  item,
+  onManual,
+  onPickerOpen,
 }: {
-  fingerprint: string | null;
-  category: SelectableCategory;
-  outcome: DisposalOutcome | null;
-  onOutcome: (outcome: DisposalOutcome) => void;
+  photo: PhotoItem;
+  index: number;
+  item: Extract<ItemState, { status: "result" }>;
+  onManual: (category: SelectableCategory) => void;
+  onPickerOpen: (open: boolean) => void;
 }) {
+  const { result, manual } = item;
   const progress = useProgress();
-  const [open, setOpen] = useState(false);
+  const [disposeOpen, setDisposeOpen] = useState(false);
   const [method, setMethod] = useState("");
-  const already = hasDisposal(progress ?? null, fingerprint);
-  const options = [
-    ...organisationsFor(category).map((org) => org.name),
-    ...FALLBACK_DISPOSAL_METHODS,
-  ];
+  const [outcome, setOutcome] = useState<DisposalOutcome | null>(null);
+  const already = hasDisposal(progress ?? null, item.fingerprint);
 
-  const submit = () => {
-    if (!method) return;
-    onOutcome(logDisposal(fingerprint, method));
-    setOpen(false);
-  };
-
-  return (
-    <div
-      className="mt-6 rounded-xl border border-border bg-leaf-soft p-4"
-      data-testid="dispose-section"
-    >
-      {already ? (
-        <p className="flex items-center gap-2 text-sm font-medium text-leaf">
-          <CheckCircle2 className="size-4" aria-hidden="true" />
-          Disposal logged for this item. Points are on your Green Impact page.
-        </p>
-      ) : outcome === "daily_limit" ? (
-        <p className="text-sm font-medium text-marigold-foreground">
-          You've reached today's limit of {MAX_DISPOSALS_PER_DAY} disposal rewards. You can still
-          log the disposal tomorrow; new rewards resume then.
-        </p>
-      ) : (
-        <>
-          <p className="text-sm leading-relaxed">
-            Disposed of this item? Log it and earn +{DISPOSAL_POINTS} points — once per item, up to{" "}
-            {MAX_DISPOSALS_PER_DAY} a day.
-          </p>
-          <Button type="button" className="mt-3" onClick={() => setOpen(true)}>
-            <Recycle aria-hidden="true" />I disposed of this
-          </Button>
-          {outcome === "not_identified" && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Only items identified from a photo can earn disposal points.
-            </p>
-          )}
-        </>
-      )}
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>How did you dispose of it?</DialogTitle>
-            <DialogDescription>
-              Pick the organisation or method you used. This is self-logged and stays on this
-              device.
-            </DialogDescription>
-          </DialogHeader>
-          <RadioGroup value={method} onValueChange={setMethod} className="grid gap-2">
-            {options.map((option) => (
-              <Label
-                key={option}
-                htmlFor={`method-${option}`}
-                className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3 text-sm font-normal transition-colors hover:bg-secondary"
-              >
-                <RadioGroupItem value={option} id={`method-${option}`} />
-                {option}
-              </Label>
-            ))}
-          </RadioGroup>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="button" onClick={submit} disabled={!method}>
-              Log disposal (+{DISPOSAL_POINTS})
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
-
-function HowItWorks() {
-  const steps = [
-    { title: "Upload a photo", body: "Pick or drag in one clear photo of a single waste item." },
-    {
-      title: "Press Identify",
-      body: "AI names the item and its waste category, or says it isn't sure.",
-    },
-    {
-      title: "Follow the guidance",
-      body: "See how to prepare and dispose of it, and who may collect it.",
-    },
-  ];
-  return (
-    <ol className="space-y-3">
-      {steps.map((step, index) => (
-        <li key={step.title} className="flex gap-4 rounded-2xl border border-border bg-card p-5">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-marigold font-display text-lg font-bold text-marigold-foreground">
-            {index + 1}
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold">{step.title}</h2>
-            <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function ResultCard({
-  result,
-  manual,
-  previewUrl,
-}: {
-  result: WasteAnalysis;
-  manual: SelectableCategory | null;
-  previewUrl: string | null;
-}) {
   const heading =
     result.status === "ok"
       ? (result.itemName ?? "Identified item")
@@ -807,20 +682,23 @@ function ResultCard({
         ? "Which type of waste is this?"
         : "This doesn't look like waste";
   const shownCategory = manual ?? result.category;
+  const effective = manual ?? (isSelectableCategory(result.category) ? result.category : null);
+  const options = [
+    ...(effective ? organisationsFor(effective).map((org) => org.name) : []),
+    ...FALLBACK_DISPOSAL_METHODS,
+  ];
 
   return (
     <article
-      className="rounded-2xl border border-border bg-card p-5 sm:p-7"
+      className="result-enter rounded-2xl border border-border bg-card p-5 sm:p-7"
       data-testid="result-card"
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
-        {previewUrl && (
-          <img
-            src={previewUrl}
-            alt="Uploaded waste photo"
-            className="size-20 rounded-xl border border-border object-cover sm:size-24"
-          />
-        )}
+        <img
+          src={photo.previewUrl}
+          alt={`Waste photo ${index + 1}`}
+          className="size-20 rounded-xl border border-border object-cover sm:size-24"
+        />
         <div className="min-w-0">
           <p
             className={cn(
@@ -886,6 +764,265 @@ function ResultCard({
           <dd className="mt-1 leading-relaxed">{result.reason}</dd>
         </div>
       </dl>
+
+      {item.pickerOpen ? (
+        <div className="mt-5">
+          <CategoryPicker
+            value={effective}
+            onChange={onManual}
+            label={
+              manual ? "Choose the correct category" : "Choose a category to see disposal guidance"
+            }
+          />
+        </div>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="motion-button mt-4"
+          onClick={() => onPickerOpen(true)}
+        >
+          Wrong result? Change category
+        </Button>
+      )}
+
+      <div
+        className="mt-5 rounded-xl border border-border bg-leaf-soft p-4"
+        data-testid="dispose-section"
+      >
+        {already ? (
+          <p className="flex items-center gap-2 text-sm font-medium text-leaf">
+            <CheckCircle2 className="size-4" aria-hidden="true" />
+            Disposal logged for this item. Points are on your Green Impact page.
+          </p>
+        ) : outcome === "daily_limit" ? (
+          <p className="text-sm font-medium text-marigold-foreground">
+            You've reached today's limit of {MAX_DISPOSALS_PER_DAY} disposal rewards. You can still
+            log the disposal tomorrow; new rewards resume then.
+          </p>
+        ) : (
+          <>
+            <p className="text-sm leading-relaxed">
+              Disposed of this item? Log it and earn +{DISPOSAL_POINTS} points — once per item, up
+              to {MAX_DISPOSALS_PER_DAY} a day.
+            </p>
+            <Button
+              type="button"
+              className="motion-button mt-3"
+              onClick={() => setDisposeOpen(true)}
+            >
+              <Recycle aria-hidden="true" />I disposed of this
+            </Button>
+            {outcome === "not_identified" && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Only items identified from a photo can earn disposal points.
+              </p>
+            )}
+          </>
+        )}
+
+        <Dialog open={disposeOpen} onOpenChange={setDisposeOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>How did you dispose of it?</DialogTitle>
+              <DialogDescription>
+                Pick the organisation or method you used. This is self-logged and stays on this
+                device.
+              </DialogDescription>
+            </DialogHeader>
+            <RadioGroup value={method} onValueChange={setMethod} className="grid gap-2">
+              {options.map((option) => (
+                <Label
+                  key={option}
+                  htmlFor={`method-${photo.id}-${option}`}
+                  className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3 text-sm font-normal transition-colors hover:bg-secondary"
+                >
+                  <RadioGroupItem value={option} id={`method-${photo.id}-${option}`} />
+                  {option}
+                </Label>
+              ))}
+            </RadioGroup>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDisposeOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                className="motion-button"
+                disabled={!method}
+                onClick={() => {
+                  setOutcome(logDisposal(item.fingerprint, method));
+                  setDisposeOpen(false);
+                }}
+              >
+                Log disposal (+{DISPOSAL_POINTS})
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
     </article>
+  );
+}
+
+const FALLBACK_DISPOSAL_METHODS = [
+  "Municipal / ward collection",
+  "Local scrapper (kabadi)",
+  "Reused at home",
+  "Other",
+];
+
+function MatchingOrganisations({ category }: { category: SelectableCategory }) {
+  const [location] = useLocation();
+  const area = location.trim() ? resolveArea(location) : null;
+  const orgs = sortByArea(organisationsFor(category), area);
+
+  return (
+    <section>
+      <h3 className="text-base font-bold">
+        Organisations that may collect {CATEGORY_LABELS[category]}
+      </h3>
+      {area && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          Organisations in or serving {area} are shown first.
+        </p>
+      )}
+      <div className="mt-3 space-y-3">
+        {orgs.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
+            {NO_LISTING_TEXT}
+          </p>
+        ) : (
+          orgs.map((org) => <OrgCard key={org.id} org={org} />)
+        )}
+      </div>
+    </section>
+  );
+}
+
+function TopPicks({ categories }: { categories: SelectableCategory[] }) {
+  const [location] = useLocation();
+  const area = location.trim() ? resolveArea(location) : null;
+
+  return (
+    <section
+      className="rounded-2xl border border-border bg-card p-5 sm:p-7"
+      data-testid="top-picks"
+    >
+      <h3 className="text-xl font-bold">Top pick for you</h3>
+      <p className="mt-2 text-sm font-semibold">
+        Call ahead, and keep waste clean, dry and separated
+      </p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Ranked from our directory: accepts the waste type, serves your area, pickup where offered,
+        then contact details.
+      </p>
+      {location.trim() === "" && (
+        <p className="mt-2 rounded-lg bg-marigold-soft px-3 py-2 text-sm text-marigold-foreground">
+          Your location is empty, so these are ranked by waste type and contact options.
+        </p>
+      )}
+      {location.trim() !== "" && !area && (
+        <p className="mt-2 rounded-lg bg-marigold-soft px-3 py-2 text-sm text-marigold-foreground">
+          We don't recognise "{location.trim()}" yet, so these are ranked by waste type and contact
+          options. Try a neighbourhood such as Banasthali, Kupondole or Sanothimi.
+        </p>
+      )}
+      <ul className="mt-4 space-y-5">
+        {categories.map((category) => {
+          const pick = rankForCategory(category, area)[0];
+          return (
+            <li key={category}>
+              <p className="text-sm font-bold uppercase tracking-wide text-leaf">
+                {CATEGORY_LABELS[category]}
+              </p>
+              {!pick ? (
+                <p className="mt-2 text-sm text-muted-foreground">No listing for your area yet</p>
+              ) : (
+                <div
+                  className="mt-2 rounded-xl border border-border bg-surface p-4"
+                  data-testid="top-pick-first"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-bold">{pick.org.name}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {pick.org.contact && (
+                        <Button asChild size="sm" variant="outline" className="motion-button">
+                          <a href={`tel:${pick.org.contact.replace(/[^\d+]/g, "")}`}>
+                            <Phone aria-hidden="true" />
+                            Call
+                          </a>
+                        </Button>
+                      )}
+                      <Button asChild size="sm" variant="outline" className="motion-button">
+                        <a
+                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                            `${pick.org.name}, ${pick.org.location}`,
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <Navigation aria-hidden="true" />
+                          Directions
+                        </a>
+                      </Button>
+                      {pick.org.website && (
+                        <Button asChild size="sm" variant="outline" className="motion-button">
+                          <a href={pick.org.website} target="_blank" rel="noopener noreferrer">
+                            <Globe aria-hidden="true" />
+                            Website
+                          </a>
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+                    {pick.reasons.map((reason) => (
+                      <li key={reason} className="flex items-center gap-1.5">
+                        <CheckCircle2 className="size-3.5 shrink-0 text-leaf" aria-hidden="true" />
+                        {reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function HowItWorks() {
+  const steps = [
+    { title: "Upload a photo", body: "Pick or drag in up to 5 clear photos, one waste item each." },
+    {
+      title: "Press Identify",
+      body: "AI names each item and its waste category, or says it isn't sure.",
+    },
+    {
+      title: "Follow the guidance",
+      body: "See how to prepare and dispose of each type, and who may collect it.",
+    },
+  ];
+  return (
+    <ol className="reveal-stagger space-y-3">
+      {steps.map((step, index) => (
+        <li
+          key={step.title}
+          className="reveal flex gap-4 rounded-2xl border border-border bg-card p-5"
+        >
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-marigold font-display text-lg font-bold text-marigold-foreground">
+            {index + 1}
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold">{step.title}</h2>
+            <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
