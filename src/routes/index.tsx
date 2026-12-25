@@ -6,6 +6,7 @@ import {
   CircleAlert,
   CheckCircle2,
   ImageUp,
+  Leaf,
   Loader2,
   MapPin,
   Navigation,
@@ -33,7 +34,7 @@ import { DisposalAdvice } from "@/components/waste/disposal-advice";
 import { OrgCard } from "@/components/directory/org-card";
 import { useLocation, sortByArea } from "@/hooks/use-area";
 import { CATEGORY_LABELS, isSelectableCategory, type SelectableCategory } from "@/data/categories";
-import { CLIMATE_FACTS, type ClimateFact } from "@/data/climate-facts";
+import { pickFactForDate, type ClimateFact } from "@/data/climate-facts";
 import {
   NO_LISTING_TEXT,
   organisationsFor,
@@ -137,8 +138,7 @@ function Index() {
   const [disposeOutcome, setDisposeOutcome] = useState<DisposalOutcome | null>(null);
 
   useEffect(() => {
-    if (CLIMATE_FACTS.length === 0) return;
-    setFunFact(CLIMATE_FACTS[Math.floor(Math.random() * CLIMATE_FACTS.length)]);
+    setFunFact(pickFactForDate(new Date()));
   }, []);
 
   useEffect(() => {
@@ -270,59 +270,60 @@ function Index() {
 
       {funFact && (
         <section
-          className="mt-6 rounded-2xl border border-border bg-leaf-soft p-5"
-          aria-label="Fun fact"
+          className="relative mt-8 flex min-h-[32vh] items-center overflow-hidden rounded-3xl border border-leaf/20 bg-leaf-soft p-7 shadow-lift sm:p-10 lg:min-h-[40vh] lg:p-14"
+          aria-labelledby="earth-fact-title"
         >
-          <p className="text-xs font-semibold uppercase tracking-widest text-leaf">Fun fact</p>
-          <p className="mt-2 font-semibold leading-snug">{funFact.text}</p>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Source:{" "}
-            <a
-              href={funFact.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-primary underline underline-offset-4"
+          <Leaf
+            className="pointer-events-none absolute -right-8 -top-10 size-64 rotate-12 text-leaf/10 sm:size-80"
+            aria-hidden="true"
+          />
+          <div className="relative z-10 max-w-5xl">
+            <h2
+              id="earth-fact-title"
+              className="font-display text-3xl font-extrabold tracking-tight text-leaf sm:text-4xl"
             >
-              {funFact.source}
-            </a>
-          </p>
+              Earth Fact of the Day
+            </h2>
+            <p className="mt-5 font-display text-3xl font-bold leading-tight sm:text-4xl lg:text-[2.5rem]">
+              {funFact.text}
+            </p>
+            <p className="mt-6 text-sm text-muted-foreground sm:text-base">
+              Source:{" "}
+              <a
+                href={funFact.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-primary underline underline-offset-4"
+              >
+                {funFact.source}
+              </a>
+            </p>
+          </div>
         </section>
       )}
 
-      <div
-        className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-5 py-4"
-        aria-label="How it works"
-      >
-        {["Upload", "Learn", "Dispose", "Earn"].map((step, index) => (
-          <div key={step} className="contents">
-            {index > 0 && (
-              <span className="text-muted-foreground" aria-hidden="true">
-                →
-              </span>
-            )}
-            <span className="font-semibold">{step}</span>
-          </div>
-        ))}
+      <HowItWorks />
+
+      <div className="mt-8 max-w-xl">
+        <label htmlFor="location-input" className="text-sm font-semibold">
+          <MapPin className="mr-1 inline size-4 text-muted-foreground" aria-hidden="true" />
+          Your location
+        </label>
+        <input
+          id="location-input"
+          type="text"
+          value={location}
+          placeholder="e.g. Banasthali, Kupondole, Bhaktapur"
+          className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+          onChange={(event) => setLocation(event.target.value)}
+        />
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
+      <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
         <section
           aria-label="Upload a waste photo"
           className="rounded-2xl border border-border bg-card p-4 shadow-lift sm:p-6 lg:sticky lg:top-24"
         >
-          <label htmlFor="location-input" className="text-sm font-semibold">
-            <MapPin className="mr-1 inline size-4 text-muted-foreground" aria-hidden="true" />
-            Your location
-          </label>
-          <input
-            id="location-input"
-            type="text"
-            value={location}
-            placeholder="e.g. Banasthali, Kupondole, Bhaktapur"
-            className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
-            onChange={(event) => setLocation(event.target.value)}
-          />
-
           <input
             ref={inputRef}
             id="waste-photo"
@@ -412,8 +413,6 @@ function Index() {
         </section>
 
         <section aria-label="Result" aria-live="polite" className="min-w-0 space-y-6">
-          {phase.kind === "idle" && !manual && <HowItWorks />}
-
           {phase.kind === "loading" && (
             <div
               role="status"
@@ -761,30 +760,38 @@ function DisposeSection({
 
 function HowItWorks() {
   const steps = [
-    { title: "Upload a photo", body: "Pick or drag in one clear photo of a single waste item." },
     {
-      title: "Press Identify",
-      body: "AI names the item and its waste category, or says it isn't sure.",
+      title: "Upload a photo",
+      body: "Choose one clear photo of the item you want to sort.",
     },
     {
-      title: "Follow the guidance",
-      body: "See how to prepare and dispose of it, and who may collect it.",
+      title: "AI identifies the waste",
+      body: "The AI suggests what it is and which category it belongs to.",
+    },
+    {
+      title: "Get disposal advice and your top pick",
+      body: "Learn how to prepare it and find a suitable local option.",
     },
   ];
   return (
-    <ol className="space-y-3">
-      {steps.map((step, index) => (
-        <li key={step.title} className="flex gap-4 rounded-2xl border border-border bg-card p-5">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-marigold font-display text-lg font-bold text-marigold-foreground">
-            {index + 1}
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold">{step.title}</h2>
-            <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
-          </div>
-        </li>
-      ))}
-    </ol>
+    <section className="mt-8" aria-labelledby="how-it-works-title">
+      <h2 id="how-it-works-title" className="text-2xl font-bold">
+        How it works
+      </h2>
+      <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+        {steps.map((step, index) => (
+          <li key={step.title} className="flex gap-4 rounded-2xl border border-border bg-card p-5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-marigold font-display text-lg font-bold text-marigold-foreground">
+              {index + 1}
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-bold">{step.title}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

@@ -102,6 +102,16 @@ export const CLIMATE_FACTS: ClimateFact[] = [
   },
 ];
 
+/** Returns the same fact for every visit on the same local calendar date. */
+export function pickFactForDate(date = new Date()): ClimateFact | null {
+  if (CLIMATE_FACTS.length === 0) return null;
+  const dayNumber = Math.floor(
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000,
+  );
+  const index = ((dayNumber % CLIMATE_FACTS.length) + CLIMATE_FACTS.length) % CLIMATE_FACTS.length;
+  return CLIMATE_FACTS[index] ?? null;
+}
+
 export const FACTS_PER_SESSION = 3;
 const FACTS_STORAGE_KEY = "fohortome.facts-offset.v1";
 
