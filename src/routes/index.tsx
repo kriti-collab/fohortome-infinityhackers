@@ -11,6 +11,7 @@ import {
   Navigation,
   Phone,
   Recycle,
+  Globe,
   ScanSearch,
   ShieldCheck,
   Sparkles,
@@ -120,6 +121,7 @@ const AWARD_TEXT: Record<ImageAward, string> = {
 function Index() {
   const identify = useServerFn(identifyWaste);
   const [location, setLocation] = useLocation();
+  // Same fact all day, different tomorrow: chosen by the calendar date.
   const [funFact, setFunFact] = useState<ClimateFact | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef(0);
@@ -138,7 +140,8 @@ function Index() {
 
   useEffect(() => {
     if (CLIMATE_FACTS.length === 0) return;
-    setFunFact(CLIMATE_FACTS[Math.floor(Math.random() * CLIMATE_FACTS.length)]);
+    const dayNumber = Math.floor(Date.now() / 86_400_000);
+    setFunFact(CLIMATE_FACTS[dayNumber % CLIMATE_FACTS.length] ?? null);
   }, []);
 
   useEffect(() => {
@@ -270,12 +273,14 @@ function Index() {
 
       {funFact && (
         <section
-          className="mt-6 rounded-2xl border border-border bg-leaf-soft p-5"
-          aria-label="Fun fact"
+          className="reveal mt-6 rounded-2xl border border-border bg-leaf-soft p-6 sm:p-8"
+          aria-label="Earth fact of the day"
         >
-          <p className="text-xs font-semibold uppercase tracking-widest text-leaf">Fun fact</p>
-          <p className="mt-2 font-semibold leading-snug">{funFact.text}</p>
-          <p className="mt-2 text-xs text-muted-foreground">
+          <p className="text-lg font-bold">🌍 Earth Fact of the Day</p>
+          <p className="mt-3 font-display text-xl font-semibold leading-snug sm:text-2xl">
+            {funFact.text}
+          </p>
+          <p className="mt-3 text-xs text-muted-foreground">
             Source:{" "}
             <a
               href={funFact.sourceUrl}
@@ -571,14 +576,14 @@ function MatchingOrganisations({ category }: { category: SelectableCategory }) {
 function TopPicks({ category }: { category: SelectableCategory }) {
   const [location] = useLocation();
   const area = location.trim() ? resolveArea(location) : null;
-  const picks = rankForCategory(category, area).slice(0, 2);
-  if (picks.length === 0) {
+  const pick = rankForCategory(category, area)[0];
+  if (!pick) {
     return (
       <section
         className="rounded-2xl border border-border bg-card p-5 sm:p-7"
         data-testid="top-picks"
       >
-        <h3 className="text-xl font-bold">Top disposal options</h3>
+        <h3 className="text-xl font-bold">Top pick for you</h3>
         <p className="mt-2 text-sm text-muted-foreground">No listing for your area yet</p>
       </section>
     );
@@ -589,9 +594,7 @@ function TopPicks({ category }: { category: SelectableCategory }) {
       className="rounded-2xl border border-border bg-card p-5 sm:p-7"
       data-testid="top-picks"
     >
-      <h3 className="text-xl font-bold">
-        {picks.length === 1 ? "Top option for you" : "Top 2 options for you"}
-      </h3>
+      <h3 className="text-xl font-bold">Top pick for you</h3>
       <p className="mt-2 text-sm font-semibold">
         Call ahead, and keep waste clean, dry and separated
       </p>
@@ -611,49 +614,49 @@ function TopPicks({ category }: { category: SelectableCategory }) {
         </p>
       )}
       <ul className="mt-4 space-y-3">
-        {picks.map(({ org, reasons }, index) => (
-          <li
-            key={org.id}
-            className="rounded-xl border border-border bg-surface p-4"
-            data-testid={index === 0 ? "top-pick-first" : undefined}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-bold">
-                {index + 1}. {org.name}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {org.contact && (
-                  <Button asChild size="sm" variant="outline">
-                    <a href={`tel:${org.contact.replace(/[^\d+]/g, "")}`}>
-                      <Phone aria-hidden="true" />
-                      Call
-                    </a>
-                  </Button>
-                )}
+        <li className="rounded-xl border border-border bg-surface p-4" data-testid="top-pick-first">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-bold">{pick.org.name}</p>
+            <div className="flex flex-wrap gap-2">
+              {pick.org.contact && (
                 <Button asChild size="sm" variant="outline">
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                      `${org.name}, ${org.location}`,
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <Navigation aria-hidden="true" />
-                    Directions
+                  <a href={`tel:${pick.org.contact.replace(/[^\d+]/g, "")}`}>
+                    <Phone aria-hidden="true" />
+                    Call
                   </a>
                 </Button>
-              </div>
+              )}
+              <Button asChild size="sm" variant="outline">
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                    `${pick.org.name}, ${pick.org.location}`,
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Navigation aria-hidden="true" />
+                  Directions
+                </a>
+              </Button>
+              {pick.org.website && (
+                <Button asChild size="sm" variant="outline">
+                  <a href={pick.org.website} target="_blank" rel="noopener noreferrer">
+                    <Globe aria-hidden="true" />
+                    Website
+                  </a>
+                </Button>
+              )}
             </div>
-            <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-              {reasons.map((reason) => (
-                <li key={reason} className="flex items-center gap-1.5">
-                  <CheckCircle2 className="size-3.5 shrink-0 text-leaf" aria-hidden="true" />
-                  {reason}
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
+          </div>
+          <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+            {pick.reasons.map((reason) => (
+              <li key={reason} className="flex items-center gap-1.5">
+                <CheckCircle2 className="size-3.5 shrink-0 text-leaf" aria-hidden="true" />
+                {reason}
+              </li>
+            ))}
+          </ul>
+        </li>
       </ul>
     </section>
   );
