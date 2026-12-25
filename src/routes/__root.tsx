@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -13,6 +14,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SiteFooter, SiteHeader } from "../components/site-nav";
+import { AmbientBackground } from "../components/ambient-background";
 
 function NotFoundComponent() {
   return (
@@ -126,14 +128,18 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <div className="flex min-h-screen flex-col pb-20 md:pb-0">
+      <div className="isolate flex min-h-screen flex-col pb-20 md:pb-0">
+        <AmbientBackground />
         <SiteHeader />
-        <main className="flex-1">
-          <Outlet />
+        <main className="relative z-10 flex-1">
+          <div key={pathname} className="page-enter">
+            <Outlet />
+          </div>
         </main>
         <SiteFooter />
       </div>

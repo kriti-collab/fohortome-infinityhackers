@@ -4,6 +4,7 @@ import { Award, Download, Lock, Trash2, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress as ProgressBar } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AnimatedNumber } from "@/components/animated-number";
 import { Reveal } from "@/components/reveal";
 import { CHALLENGES, BADGES } from "@/data/challenges";
 import {
@@ -135,9 +136,9 @@ function MyImpact({ progress }: { progress: Progress }) {
   return (
     <div className="space-y-6">
       <Reveal className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Items identified" value={String(progress.images.length)} />
-        <StatCard label="Disposals logged by you" value={String(progress.disposals.length)} />
-        <StatCard label="Green Points" value={String(totalPoints(progress))} />
+        <StatCard label="Items identified" numericValue={progress.images.length} />
+        <StatCard label="Disposals logged by you" numericValue={progress.disposals.length} />
+        <StatCard label="Green Points" numericValue={totalPoints(progress)} />
         <StatCard label="Challenges completed" value={`${challengeDone} of ${CHALLENGES.length}`} />
       </Reveal>
 
@@ -244,13 +245,20 @@ function MyImpact({ progress }: { progress: Progress }) {
   );
 }
 
-function StatCard({ label, value }: { label: string; value: string }) {
+function StatCard({
+  label,
+  value,
+  numericValue,
+}: {
+  label: string;
+  value?: string;
+  numericValue?: number;
+}) {
+  const shown = numericValue !== undefined ? <AnimatedNumber value={numericValue} /> : value;
   return (
     <div className="rounded-xl border border-border bg-card p-5">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {label}
-      </p>
-      <p className="mt-2 font-display text-3xl font-extrabold">{value}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-2 font-display text-3xl font-extrabold">{shown}</p>
     </div>
   );
 }
@@ -259,12 +267,7 @@ function ResetProgressButton() {
   const [confirming, setConfirming] = useState(false);
   if (!confirming) {
     return (
-      <Button
-        variant="outline"
-        size="sm"
-        className="mt-5"
-        onClick={() => setConfirming(true)}
-      >
+      <Button variant="outline" size="sm" className="mt-5" onClick={() => setConfirming(true)}>
         <Trash2 aria-hidden="true" />
         Reset all progress
       </Button>
@@ -317,7 +320,11 @@ function GreenRewards({ progress }: { progress: Progress }) {
         <h2 className="text-xl font-bold">Your level</h2>
         <p className="mt-2 font-display text-5xl font-extrabold text-primary">{level}</p>
         <p className="mt-2 text-sm text-muted-foreground">
-          {points} points {nextLevel ? `— ${nextLevel.minPoints - points} more to ${nextLevel.name}` : "— top level reached"}.
+          {points} points{" "}
+          {nextLevel
+            ? `— ${nextLevel.minPoints - points} more to ${nextLevel.name}`
+            : "— top level reached"}
+          .
         </p>
         <ProgressBar
           value={
@@ -354,7 +361,10 @@ function GreenRewards({ progress }: { progress: Progress }) {
         <h2 className="text-xl font-bold">How points add up</h2>
         <ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
           <li>+{IMAGE_POINTS} for viewing disposal advice for a new photo (learning points)</li>
-          <li>+{DISPOSAL_POINTS} for each disposal you log from a result (once per item, up to {MAX_DISPOSALS_PER_DAY} a day)</li>
+          <li>
+            +{DISPOSAL_POINTS} for each disposal you log from a result (once per item, up to{" "}
+            {MAX_DISPOSALS_PER_DAY} a day)
+          </li>
           <li>Learning points never count as disposals, and disposals never count as learning.</li>
         </ul>
       </Reveal>
@@ -404,7 +414,8 @@ function GreenRewards({ progress }: { progress: Progress }) {
             and all challenge activity on this device.
           </p>
           <p className="mt-3 text-xs">
-            All activity is self-logged by the participant. Issued {new Date().toLocaleDateString()}.
+            All activity is self-logged by the participant. Issued {new Date().toLocaleDateString()}
+            .
           </p>
         </div>
         <Button className="mt-4" onClick={downloadCertificate}>

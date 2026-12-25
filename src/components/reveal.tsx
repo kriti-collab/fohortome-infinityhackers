@@ -11,7 +11,9 @@ import { cn } from "@/lib/utils";
 type RevealProps<T extends ElementType> = {
   as?: T;
   children: ReactNode;
-} & Omit<ComponentPropsWithoutRef<T>, "as" | "children">;
+  /** Animate direct children one after another instead of the wrapper itself. */
+  stagger?: boolean;
+} & Omit<ComponentPropsWithoutRef<T>, "as" | "children" | "stagger">;
 
 /**
  * Fades and slides content up the first time it scrolls into view. Content is
@@ -21,6 +23,7 @@ export function Reveal<T extends ElementType = "div">({
   as,
   className,
   children,
+  stagger = false,
   ...rest
 }: RevealProps<T>) {
   const Tag = (as ?? "div") as ElementType;
@@ -52,7 +55,7 @@ export function Reveal<T extends ElementType = "div">({
   return (
     <Tag
       ref={ref}
-      className={cn("reveal", shown && "reveal-shown", className)}
+      className={cn("reveal", stagger && "reveal-stagger", shown && "reveal-shown", className)}
       {...rest}
     >
       {children}

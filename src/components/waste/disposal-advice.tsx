@@ -1,10 +1,7 @@
-import { Link } from "@tanstack/react-router";
-import { ArrowRight, ExternalLink, ShieldAlert, TriangleAlert } from "lucide-react";
+import { ExternalLink, ShieldAlert, TriangleAlert } from "lucide-react";
 import { CATEGORY_LABELS, type SelectableCategory } from "@/data/categories";
 import { DISPOSAL_RULES, type Tri } from "@/data/disposal-rules";
-import { NO_LISTING_TEXT, organisationsFor } from "@/data/organisations";
 import { cn } from "@/lib/utils";
-import { OrgCard } from "@/components/directory/org-card";
 
 const TRI_LABEL: Record<Tri, string> = { yes: "Yes", no: "No", depends: "Depends" };
 const TRI_STYLE: Record<Tri, string> = {
@@ -47,7 +44,6 @@ function List({ title, items }: { title: string; items: string[] }) {
 
 export function DisposalAdvice({ category }: { category: SelectableCategory }) {
   const rule = DISPOSAL_RULES[category];
-  const orgs = organisationsFor(category);
 
   return (
     <div className="space-y-6" data-testid="disposal-advice">
@@ -152,28 +148,6 @@ export function DisposalAdvice({ category }: { category: SelectableCategory }) {
             </li>
           ))}
         </ol>
-      </section>
-
-      <section>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-bold">Organisations for {CATEGORY_LABELS[category]}</h3>
-          <Link
-            to="/directory"
-            search={{ category }}
-            className="inline-flex items-center gap-1 text-sm font-semibold text-primary"
-          >
-            Open directory <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        </div>
-        <div className="mt-3 space-y-3">
-          {orgs.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
-              {NO_LISTING_TEXT}
-            </p>
-          ) : (
-            orgs.map((org) => <OrgCard key={org.id} org={org} />)
-          )}
-        </div>
       </section>
     </div>
   );
