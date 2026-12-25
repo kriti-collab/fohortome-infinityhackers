@@ -4,7 +4,6 @@ import { ArrowRight, Check, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Reveal } from "@/components/reveal";
 import {
-  CLIMATE_FACTS,
   PRACTICAL_ACTIONS,
   SIMPLE_TERMS,
   pickFactsForSession,
@@ -186,6 +185,14 @@ function asArticle(item: LiveNewsItem): Article {
   };
 }
 
+function earlierArticles(live: LiveNewsItem[], saved: Article[]): Article[] {
+  if (live.length >= 4) return [];
+  const liveLinks = new Set(live.map((item) => item.link));
+  return saved
+    .filter((article) => !liveLinks.has(article.url))
+    .slice(0, Math.max(0, 8 - live.length));
+}
+
 function formatNewsDate(value: string): string {
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
@@ -204,7 +211,6 @@ function Learn() {
   const requestLiveNews = useServerFn(getLiveNews);
   const [facts, setFacts] = useState<ClimateFact[] | null>(null);
   const [liveNews, setLiveNews] = useState<LiveNewsResult | null>(null);
-  const [newsLoadFailed, setNewsLoadFailed] = useState(false);
 
   // Facts are picked after mount so the remembered position from localStorage applies.
   useEffect(() => {
@@ -219,14 +225,17 @@ function Learn() {
       })
       .catch((error: unknown) => {
         console.error("Live news request failed", error);
-        if (active) setNewsLoadFailed(true);
       });
     return () => {
       active = false;
     };
   }, [requestLiveNews]);
 
-  const liveNewsUnavailable = newsLoadFailed || liveNews?.available === false;
+  const nepalLive = liveNews?.nepal ?? [];
+  const worldLive = liveNews?.world ?? [];
+  const nepalEarlier = earlierArticles(nepalLive, SAVED_NEPAL_ARTICLES);
+  const worldEarlier = earlierArticles(worldLive, SAVED_WORLD_ARTICLES);
+  const hasLiveItems = nepalLive.length > 0 || worldLive.length > 0;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
@@ -266,55 +275,58 @@ function Learn() {
         )}
       </section>
 
-      <div className="mt-5 min-h-6 text-sm text-muted-foreground" aria-live="polite">
-        {liveNews?.lastUpdated && <p>Last updated: {formatUpdatedAt(liveNews.lastUpdated)}</p>}
-        {liveNewsUnavailable ? (
-          <p className="mt-2 rounded-lg bg-marigold-soft px-3 py-2 text-marigold-foreground">
-            Live news is unavailable right now. Showing the saved articles below.
-          </p>
-        ) : !liveNews ? (
-          <p>Loading live news…</p>
-        ) : null}
-      </div>
+      {hasLiveItems && liveNews?.lastUpdated && (
+        <p className="mt-5 text-sm text-muted-foreground">
+          Last updated: {formatUpdatedAt(liveNews.lastUpdated)}
+        </p>
+      )}
 
       <div className="mt-10 grid gap-8 lg:grid-cols-2">
         <section>
           <h2 className="text-2xl font-bold">In Nepal</h2>
-          <ul className="mt-4 space-y-3">
-            {liveNews?.nepal.length ? (
-              liveNews.nepal.map((item) => (
+          {nepalLive.length > 0 && (
+            <ul className="mt-4 space-y-3">
+              {nepalLive.map((item) => (
                 <ArticleCard key={item.link} article={asArticle(item)} />
-              ))
-            ) : (
-              <li className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-                {liveNewsUnavailable
-                  ? "Live news is unavailable."
-                  : liveNews
-                    ? "No recent headlines matched the topic filter."
-                    : "Loading live headlines…"}
-              </li>
-            )}
-          </ul>
+              ))}
+            </ul>
+          )}
+          {nepalEarlier.length > 0 && (
+            <div className="mt-5">
+              <h3 className="border-t border-border pt-4 text-sm font-semibold text-muted-foreground">
+                Earlier articles
+              </h3>
+              <ul className="mt-3 space-y-3">
+                {nepalEarlier.map((article) => (
+                  <ArticleCard key={article.url} article={article} showWhyItMatters />
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
 
         <div className="space-y-8">
           <section>
             <h2 className="text-2xl font-bold">Around the world</h2>
-            <ul className="mt-4 space-y-3">
-              {liveNews?.world.length ? (
-                liveNews.world.map((item) => (
+            {worldLive.length > 0 && (
+              <ul className="mt-4 space-y-3">
+                {worldLive.map((item) => (
                   <ArticleCard key={item.link} article={asArticle(item)} />
-                ))
-              ) : (
-                <li className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-                  {liveNewsUnavailable
-                    ? "Live news is unavailable."
-                    : liveNews
-                      ? "No recent headlines matched the topic filter."
-                      : "Loading live headlines…"}
-                </li>
-              )}
-            </ul>
+                ))}
+              </ul>
+            )}
+            {worldEarlier.length > 0 && (
+              <div className="mt-5">
+                <h3 className="border-t border-border pt-4 text-sm font-semibold text-muted-foreground">
+                  Earlier articles
+                </h3>
+                <ul className="mt-3 space-y-3">
+                  {worldEarlier.map((article) => (
+                    <ArticleCard key={article.url} article={article} showWhyItMatters />
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
 
           <section>
@@ -332,32 +344,6 @@ function Learn() {
           </section>
         </div>
       </div>
-
-      {liveNewsUnavailable && (
-        <section className="mt-10" aria-labelledby="saved-articles-title">
-          <h2 id="saved-articles-title" className="text-2xl font-bold">
-            Saved articles
-          </h2>
-          <div className="mt-5 grid gap-8 lg:grid-cols-2">
-            <section>
-              <h3 className="text-lg font-bold">In Nepal</h3>
-              <ul className="mt-3 space-y-3">
-                {SAVED_NEPAL_ARTICLES.map((article) => (
-                  <ArticleCard key={article.url} article={article} showWhyItMatters />
-                ))}
-              </ul>
-            </section>
-            <section>
-              <h3 className="text-lg font-bold">Around the world</h3>
-              <ul className="mt-3 space-y-3">
-                {SAVED_WORLD_ARTICLES.map((article) => (
-                  <ArticleCard key={article.url} article={article} showWhyItMatters />
-                ))}
-              </ul>
-            </section>
-          </div>
-        </section>
-      )}
 
       <section className="mt-10 rounded-2xl bg-leaf-soft p-6 sm:p-8">
         <h2 className="text-2xl font-bold">Practical actions</h2>

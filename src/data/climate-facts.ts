@@ -3,10 +3,9 @@ export interface ClimateFact {
   text: string;
   source: string;
   sourceUrl: string;
-  scope: "global" | "nepal";
 }
 
-/** Only facts approved by the project owner belong here. */
+/** Only facts approved by the project owner belong here. Add facts here. */
 export const CLIMATE_FACTS: ClimateFact[] = [
   {
     id: "e-waste-2022",
@@ -14,7 +13,6 @@ export const CLIMATE_FACTS: ClimateFact[] = [
     source: "UNITAR, Global E-waste Monitor 2024",
     sourceUrl:
       "https://unitar.org/about/news-stories/press/global-e-waste-monitor-2024-electronic-waste-rising-five-times-faster-documented-e-waste-recycling",
-    scope: "global",
   },
   {
     id: "e-waste-22-3",
@@ -22,7 +20,6 @@ export const CLIMATE_FACTS: ClimateFact[] = [
     source: "UNITAR, Global E-waste Monitor 2024",
     sourceUrl:
       "https://unitar.org/about/news-stories/press/global-e-waste-monitor-2024-electronic-waste-rising-five-times-faster-documented-e-waste-recycling",
-    scope: "global",
   },
   {
     id: "e-waste-2030",
@@ -30,7 +27,6 @@ export const CLIMATE_FACTS: ClimateFact[] = [
     source: "UNITAR, Global E-waste Monitor 2024",
     sourceUrl:
       "https://unitar.org/about/news-stories/press/global-e-waste-monitor-2024-electronic-waste-rising-five-times-faster-documented-e-waste-recycling",
-    scope: "global",
   },
   {
     id: "e-waste-five-times",
@@ -38,7 +34,6 @@ export const CLIMATE_FACTS: ClimateFact[] = [
     source: "UNITAR, Global E-waste Monitor 2024",
     sourceUrl:
       "https://unitar.org/about/news-stories/press/global-e-waste-monitor-2024-electronic-waste-rising-five-times-faster-documented-e-waste-recycling",
-    scope: "global",
   },
   {
     id: "e-waste-borders",
@@ -46,21 +41,18 @@ export const CLIMATE_FACTS: ClimateFact[] = [
     source: "UNITAR, Global E-waste Monitor 2024",
     sourceUrl:
       "https://unitar.org/about/news-stories/press/global-e-waste-monitor-2024-electronic-waste-rising-five-times-faster-documented-e-waste-recycling",
-    scope: "global",
   },
   {
     id: "e-waste-metals",
     text: "E-waste in 2022 held about 31 million tonnes of metals.",
     source: "ITU",
     sourceUrl: "https://www.itu.int/en/mediacentre/pages/pr-2024-03-20-e-waste-recycling.aspx",
-    scope: "global",
   },
   {
     id: "food-waste-1b",
     text: "The world wasted 1.05 billion tonnes of food in 2022.",
     source: "UN Statistics Division, SDG Report 2024",
     sourceUrl: "https://unstats.un.org/sdgs/report/2024/Goal-12/",
-    scope: "global",
   },
   {
     id: "food-waste-ghg",
@@ -68,7 +60,6 @@ export const CLIMATE_FACTS: ClimateFact[] = [
     source: "United Nations",
     sourceUrl:
       "https://www.un.org/sustainabledevelopment/goal-of-the-month-responsible-consumption-and-production",
-    scope: "global",
   },
   {
     id: "aluminium-energy",
@@ -76,21 +67,18 @@ export const CLIMATE_FACTS: ClimateFact[] = [
     source: "International Aluminium Institute",
     sourceUrl:
       "https://international-aluminium.org/landing/aluminium-recycling-saves-95-of-the-energy-needed-for-primary-aluminium-production/",
-    scope: "global",
   },
   {
     id: "e-waste-hazard",
     text: "E-waste is hazardous because it contains toxic materials.",
     source: "World Health Organization",
     sourceUrl: "https://www.who.int/news-room/fact-sheets/detail/electronic-waste-%28e-waste%29",
-    scope: "global",
   },
   {
     id: "compost-no-meat",
     text: "Home compost usually isn't hot enough to break down meat, dairy or grease.",
     source: "Hennepin County",
     sourceUrl: "https://hennepin.us/Composting",
-    scope: "global",
   },
   {
     id: "kathmandu-burn-ban",
@@ -98,7 +86,6 @@ export const CLIMATE_FACTS: ClimateFact[] = [
     source: "Nepal News",
     sourceUrl:
       "https://english.nepalnews.com/s/capital/prohibition-on-incineration-of-plastic-waste-in-kathmandu-metropolitan-city-area/",
-    scope: "nepal",
   },
 ];
 

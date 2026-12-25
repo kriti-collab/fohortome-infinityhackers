@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { CLIMATE_FACTS, pickFactForDate } from "@/data/climate-facts";
 import {
+  filterRecentNews,
   groupLiveNewsItems,
   parseFeedXml,
+  selectLatestHomeNews,
   type LiveNewsItem,
 } from "@/lib/news/live-news.functions";
 
@@ -88,5 +90,48 @@ describe("live news feed parsing", () => {
     expect(result.nepal[0]?.title).toBe("Recycling story 9");
     expect(result.nepal.filter((item) => item.link === duplicate.link)).toHaveLength(1);
     expect(result.world).toEqual([]);
+  });
+
+  it("keeps only items published in the last 30 days", () => {
+    const now = new Date("2026-12-25T12:00:00.000Z");
+    const item = (date: string | null, title: string): LiveNewsItem => ({
+      title,
+      publisher: "Example News",
+      date,
+      link: `https://example.com/${title.replaceAll(" ", "-")}`,
+      description: "",
+    });
+
+    expect(
+      filterRecentNews(
+        [
+          item("2026-12-01T12:00:00.000Z", "Recent recycling"),
+          item("2026-11-24T11:59:59.000Z", "Old waste"),
+          item("2026-12-26T12:00:00.000Z", "Future climate"),
+          item(null, "Undated plastic"),
+        ],
+        now,
+      ).map(({ title }) => title),
+    ).toEqual(["Recent recycling"]);
+  });
+
+  it("selects the three newest unique items for the Home news strip", () => {
+    const items = Array.from({ length: 4 }, (_, index) => ({
+      title: `Climate story ${index}`,
+      publisher: "Example News",
+      date: new Date(Date.UTC(2026, 11, 20 + index)).toISOString(),
+      link: `https://example.com/story-${index}`,
+      description: "",
+    }));
+    const duplicate = { ...items[3]!, publisher: "Another Publisher" };
+
+    const result = selectLatestHomeNews([...items, duplicate]);
+
+    expect(result).toHaveLength(3);
+    expect(result.map(({ title }) => title)).toEqual([
+      "Climate story 3",
+      "Climate story 2",
+      "Climate story 1",
+    ]);
   });
 });

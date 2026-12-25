@@ -11,8 +11,8 @@ export interface LiveNewsItem {
 export interface LiveNewsResult {
   nepal: LiveNewsItem[];
   world: LiveNewsItem[];
+  homeNews: LiveNewsItem[];
   lastUpdated: string;
-  available: boolean;
   failedFeeds: string[];
 }
 
@@ -21,6 +21,7 @@ interface FeedConfig {
   section: "nepal" | "world";
   url: string;
   publisher: string;
+  homeFeatured?: boolean;
 }
 
 const FEEDS: FeedConfig[] = [
@@ -51,15 +52,42 @@ const FEEDS: FeedConfig[] = [
   {
     name: "Google News World",
     section: "world",
-    url: "https://news.google.com/rss/search?q=plastic+waste+OR+recycling+OR+e-waste+OR+climate+when:14d&hl=en&gl=US&ceid=US:en",
+    url: "https://news.google.com/rss/search?q=plastic+waste+OR+recycling+OR+e-waste+OR+climate+when:30d&hl=en&gl=US&ceid=US:en",
     publisher: "Google News",
+  },
+  {
+    name: "UNEP",
+    section: "world",
+    url: "https://www.unep.org/rss.xml",
+    publisher: "UNEP",
+    homeFeatured: true,
+  },
+  {
+    name: "UN News: Climate Change",
+    section: "world",
+    url: "https://news.un.org/feed/subscribe/en/news/topic/climate-change/feed/rss.xml",
+    publisher: "UN News",
+    homeFeatured: true,
+  },
+  {
+    name: "EEA News",
+    section: "world",
+    url: "https://www.eea.europa.eu/en/newsroom/rss-feeds/news.rss",
+    publisher: "European Environment Agency",
+  },
+  {
+    name: "EEA Press Releases",
+    section: "world",
+    url: "https://www.eea.europa.eu/en/newsroom/rss-feeds/eeas-press-releases-rss",
+    publisher: "European Environment Agency",
   },
 ];
 
 const CACHE_DURATION_MS = 60 * 60 * 1000;
 const FEED_TIMEOUT_MS = 10 * 1000;
+const NEWS_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const RELEVANT_TOPIC =
-  /\b(?:waste|garbage|recycl(?:e|ing|able)|plastic|climate|flood|pollution|compost|landfill|energy|water)\b|e-waste/i;
+  /\b(?:waste|recycl(?:e|ing|able)|plastic|climate|flood|pollution|compost|landfill|energy|water)\b/i;
 
 let cachedNews: { storedAt: number; result: LiveNewsResult } | null = null;
 let pendingNews: Promise<LiveNewsResult> | null = null;
@@ -195,15 +223,35 @@ function newestFirst(items: LiveNewsItem[]): LiveNewsItem[] {
   });
 }
 
-export function groupLiveNewsItems(
-  items: Array<LiveNewsItem & { section: "nepal" | "world" }>,
-): Pick<LiveNewsResult, "nepal" | "world"> {
+function newestUnique(items: LiveNewsItem[]): LiveNewsItem[] {
   const seenLinks = new Set<string>();
-  const uniqueItems = items.filter((item) => {
+  return newestFirst([...items]).filter((item) => {
     if (seenLinks.has(item.link)) return false;
     seenLinks.add(item.link);
     return true;
   });
+}
+
+export function selectLatestHomeNews(items: LiveNewsItem[]): LiveNewsItem[] {
+  return newestUnique(items).slice(0, 3);
+}
+
+export function filterRecentNews(items: LiveNewsItem[], now = new Date()): LiveNewsItem[] {
+  const currentTime = now.getTime();
+  const earliestTime = currentTime - NEWS_MAX_AGE_MS;
+  return items.filter((item) => {
+    if (!item.date) return false;
+    const publishedAt = Date.parse(item.date);
+    return (
+      Number.isFinite(publishedAt) && publishedAt >= earliestTime && publishedAt <= currentTime
+    );
+  });
+}
+
+export function groupLiveNewsItems(
+  items: Array<LiveNewsItem & { section: "nepal" | "world" }>,
+): Pick<LiveNewsResult, "nepal" | "world"> {
+  const uniqueItems = newestUnique(items);
   const inSection = (section: "nepal" | "world") =>
     newestFirst(
       uniqueItems
@@ -226,17 +274,26 @@ async function loadLiveNews(): Promise<LiveNewsResult> {
     }),
   );
 
-  const allItems = outcomes.flatMap(({ feed, items }) =>
+  const recentOutcomes = outcomes.map(({ feed, items, failed }) => ({
+    feed,
+    items: filterRecentNews(items),
+    failed,
+  }));
+  const allItems = recentOutcomes.flatMap(({ feed, items }) =>
     items.map((item) => ({ ...item, section: feed.section })),
   );
-  const successfulFeeds = outcomes.filter((outcome) => !outcome.failed).length;
   const groupedItems = groupLiveNewsItems(allItems);
+  const homeNews = selectLatestHomeNews(
+    recentOutcomes.filter(({ feed }) => feed.homeFeatured).flatMap(({ items }) => items),
+  );
 
   return {
     ...groupedItems,
+    homeNews,
     lastUpdated: new Date().toISOString(),
-    available: successfulFeeds > 0,
-    failedFeeds: outcomes.filter((outcome) => outcome.failed).map((outcome) => outcome.feed.name),
+    failedFeeds: recentOutcomes
+      .filter((outcome) => outcome.failed)
+      .map((outcome) => outcome.feed.name),
   };
 }
 

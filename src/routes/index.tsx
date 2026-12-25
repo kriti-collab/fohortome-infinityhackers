@@ -48,6 +48,7 @@ import { categoriesForPhotos, effectiveCategory } from "@/lib/waste/photo-result
 import { cn } from "@/lib/utils";
 import { identifyWaste } from "@/lib/waste/identify.functions";
 import type { IdentifyErrorCode, WasteAnalysis } from "@/lib/waste/schema";
+import { getLiveNews, type LiveNewsItem } from "@/lib/news/live-news.functions";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -127,11 +128,21 @@ const AWARD_TEXT: Record<ImageAward, string> = {
   daily_limit: `You've reached today's limit of ${MAX_IMAGE_AWARDS_PER_DAY} photo rewards. Points for new photos resume tomorrow.`,
 };
 
+function formatLatestNewsDate(value: string | null): string {
+  return value
+    ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(
+        new Date(value),
+      )
+    : "Date unavailable";
+}
+
 function Index() {
   const identify = useServerFn(identifyWaste);
+  const requestLiveNews = useServerFn(getLiveNews);
   const [location, setLocation] = useLocation();
   // Same fact all day, different tomorrow: chosen by the calendar date.
   const [funFact, setFunFact] = useState<ClimateFact | null>(null);
+  const [latestNews, setLatestNews] = useState<LiveNewsItem[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef(0);
   const awardedFor = useRef<Set<string>>(new Set());
@@ -145,6 +156,21 @@ function Index() {
   useEffect(() => {
     setFunFact(pickFactForDate(new Date()));
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    requestLiveNews()
+      .then((result) => {
+        if (active) setLatestNews(result.homeNews);
+      })
+      .catch((error: unknown) => {
+        console.warn("Latest UNEP and UN news unavailable", error);
+        if (active) setLatestNews([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [requestLiveNews]);
 
   useEffect(
     () => () => {
@@ -349,6 +375,36 @@ function Index() {
               </a>
             </p>
           </div>
+        </section>
+      )}
+
+      {latestNews.length > 0 && (
+        <section className="mt-8" aria-labelledby="latest-climate-news-title">
+          <div className="flex items-center gap-3">
+            <h2 id="latest-climate-news-title" className="text-2xl font-bold">
+              Latest from UNEP and the UN
+            </h2>
+            <span className="rounded-full bg-leaf-soft px-3 py-1 text-xs font-semibold text-leaf">
+              News
+            </span>
+          </div>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-3">
+            {latestNews.map((item) => (
+              <li key={item.link} className="rounded-xl border border-border bg-card p-5">
+                <a
+                  href={item.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold leading-snug text-primary underline underline-offset-4"
+                >
+                  {item.title}
+                </a>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {item.publisher} · {formatLatestNewsDate(item.date)}
+                </p>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
