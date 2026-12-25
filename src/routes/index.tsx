@@ -31,16 +31,10 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { CategoryPicker } from "@/components/waste/category-picker";
 import { DisposalAdvice } from "@/components/waste/disposal-advice";
-import { OrgCard } from "@/components/directory/org-card";
-import { useLocation, sortByArea } from "@/hooks/use-area";
+import { useLocation } from "@/hooks/use-area";
 import { CATEGORY_LABELS, isSelectableCategory, type SelectableCategory } from "@/data/categories";
 import { CLIMATE_FACTS, type ClimateFact } from "@/data/climate-facts";
-import {
-  NO_LISTING_TEXT,
-  organisationsFor,
-  rankForCategory,
-  resolveArea,
-} from "@/data/organisations";
+import { organisationsFor, rankForCategory, resolveArea } from "@/data/organisations";
 import { fingerprintFile, resizeToDataUrl, validateImageFile } from "@/lib/image";
 import {
   DISPOSAL_POINTS,
@@ -88,7 +82,6 @@ type ItemState =
       result: WasteAnalysis;
       fingerprint: string;
       manual: SelectableCategory | null;
-      pickerOpen: boolean;
     }
   | { status: "error"; error: ErrorKind };
 
@@ -228,15 +221,7 @@ function Index() {
     setItems((prev) => {
       const item = prev[id];
       if (!item || item.status !== "result") return prev;
-      return { ...prev, [id]: { ...item, manual: category, pickerOpen: false } };
-    });
-  };
-
-  const setPickerOpen = (id: string, open: boolean) => {
-    setItems((prev) => {
-      const item = prev[id];
-      if (!item || item.status !== "result") return prev;
-      return { ...prev, [id]: { ...item, pickerOpen: open } };
+      return { ...prev, [id]: { ...item, manual: category } };
     });
   };
 
@@ -271,7 +256,6 @@ function Index() {
               result: response.result,
               fingerprint: fp,
               manual: null,
-              pickerOpen: response.result.status !== "ok",
             },
           }));
         } else {
@@ -337,7 +321,7 @@ function Index() {
 
       {funFact && (
         <section
-          className="reveal mt-6 rounded-2xl border border-border bg-leaf-soft p-6 sm:p-8"
+          className="mt-6 rounded-2xl border border-border bg-leaf-soft p-6 sm:p-8"
           aria-label="Earth fact of the day"
         >
           <p className="text-lg font-bold">
@@ -591,7 +575,6 @@ function Index() {
                 index={index}
                 item={item}
                 onManual={(category) => setManualCategory(photo.id, category)}
-                onPickerOpen={(open) => setPickerOpen(photo.id, open)}
               />
             );
           })}
@@ -624,7 +607,6 @@ function Index() {
                     </p>
                   )}
                   <DisposalAdvice category={category} />
-                  <MatchingOrganisations category={category} />
                 </div>
               ))}
             </div>
@@ -660,13 +642,11 @@ function PhotoResultCard({
   index,
   item,
   onManual,
-  onPickerOpen,
 }: {
   photo: PhotoItem;
   index: number;
   item: Extract<ItemState, { status: "result" }>;
   onManual: (category: SelectableCategory) => void;
-  onPickerOpen: (open: boolean) => void;
 }) {
   const { result, manual } = item;
   const progress = useProgress();
@@ -751,40 +731,22 @@ function PhotoResultCard({
             </p>
           )}
         </div>
-        <div>
+        <div className="sm:col-span-2">
           <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Material
           </dt>
           <dd className="mt-1 font-medium">{result.material ?? "Not identified"}</dd>
         </div>
-        <div className="sm:col-span-2">
-          <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Why the AI thinks so
-          </dt>
-          <dd className="mt-1 leading-relaxed">{result.reason}</dd>
-        </div>
       </dl>
 
-      {item.pickerOpen ? (
+      {!effective && (
         <div className="mt-5">
           <CategoryPicker
             value={effective}
             onChange={onManual}
-            label={
-              manual ? "Choose the correct category" : "Choose a category to see disposal guidance"
-            }
+            label="Choose a category to see disposal guidance"
           />
         </div>
-      ) : (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="motion-button mt-4"
-          onClick={() => onPickerOpen(true)}
-        >
-          Wrong result? Change category
-        </Button>
       )}
 
       <div
@@ -872,34 +834,6 @@ const FALLBACK_DISPOSAL_METHODS = [
   "Reused at home",
   "Other",
 ];
-
-function MatchingOrganisations({ category }: { category: SelectableCategory }) {
-  const [location] = useLocation();
-  const area = location.trim() ? resolveArea(location) : null;
-  const orgs = sortByArea(organisationsFor(category), area);
-
-  return (
-    <section>
-      <h3 className="text-base font-bold">
-        Organisations that may collect {CATEGORY_LABELS[category]}
-      </h3>
-      {area && (
-        <p className="mt-1 text-sm text-muted-foreground">
-          Organisations in or serving {area} are shown first.
-        </p>
-      )}
-      <div className="mt-3 space-y-3">
-        {orgs.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
-            {NO_LISTING_TEXT}
-          </p>
-        ) : (
-          orgs.map((org) => <OrgCard key={org.id} org={org} />)
-        )}
-      </div>
-    </section>
-  );
-}
 
 function TopPicks({ categories }: { categories: SelectableCategory[] }) {
   const [location] = useLocation();

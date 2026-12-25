@@ -207,9 +207,6 @@ function Learn() {
             ))}
           </ul>
         )}
-        <p className="mt-2 text-xs text-muted-foreground">
-          Showing 3 of {CLIMATE_FACTS.length} facts. Three new ones appear next time you visit.
-        </p>
       </section>
 
       <div className="mt-10 grid gap-8 lg:grid-cols-2">
